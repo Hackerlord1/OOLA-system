@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Sales Rep KPIs{% endblock %}
+{% block content %}
+    <h2>Sales Rep KPIs</h2>
+    {% if results %}
+        <table>
+            <tr>
+                <th>Rep ID</th>
+                <th>Name</th>
+                <th>Target Sales</th>
+                <th>Actual Sales</th>
+            </tr>
+            {% for row in results %}
+                <tr>
+                    <td>{{ row[0] }}</td>
+                    <td>{{ row[1] }}</td>
+                    <td>${{ row[2] or 'N/A' }}</td>
+                    <td>${{ row[3] }}</td>
+                </tr>
+            {% endfor %}
+        </table>
+    {% else %}
+        <p>No data available</p>
+    {% endif %}
+    <p><a href="{{ url_for('index') }}">Back to Home</a></p>
+{% endblock %}

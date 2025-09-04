@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+
+{% block content %}
+<style>
+    /* Custom styles for the promotions table */
+    .promotions-table {
+        font-size: 0.7rem;
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+    .promotions-table th {
+        background-color: #f8f9fa;
+        font-weight: 600;
+        text-transform: uppercase;
+        color: #495057;
+        padding: 12px;
+        border-bottom: 2px solid #dee2e6;
+    }
+    .promotions-table td {
+        vertical-align: middle;
+        padding: 12px;
+        border-bottom: 1px solid #e9ecef;
+    }
+    .promotions-table tr:hover {
+        background-color: #f1f3f5;
+        transition: background-color 0.2s ease;
+    }
+    .promotion-name {
+        font-weight: 500;
+        color: #212529;
+    }
+    .promotion-description {
+        font-size: 0.85rem;
+        color: #6c757d;
+        margin-top: 4px;
+    }
+    .badge {
+        font-size: 0.9rem;
+        padding: 6px 12px;
+        border-radius: 12px;
+    }
+    .btn-group .btn {
+        padding: 6px 12px;
+        font-size: 0.9rem;
+    }
+    .btn-outline-primary, .btn-outline-danger {
+        border-radius: 4px;
+        transition: all 0.2s ease;
+    }
+    .btn-outline-primary:hover {
+        background-color: #0d6efd;
+        color: #fff;
+    }
+    .btn-outline-danger:hover {
+        background-color: #dc3545;
+        color: #fff;
+    }
+    .no-promotions {
+        font-size: 1rem;
+        color: #6c757d;
+    }
+    .add-promotion-btn {
+        font-size: 1rem;
+        padding: 8px 16px;
+        border-radius: 6px;
+    }
+    .card-header {
+        padding: 16px 20px;
+        border-bottom: 1px solid #dee2e6;
+    }
+    .container-fluid {
+        padding: 24px;
+    }
+</style>
+
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="mb-0 fw-bold">Promotions Management</h2>
+        <div>
+            <a href="{{ url_for('add_promotion') }}" class="btn btn-primary add-promotion-btn">
+                <i class="fas fa-plus me-2"></i>Add New Promotion
+            </a>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <h5 class="mb-0 fw-semibold">Current Promotions</h5>
+            <span class="badge bg-primary">
+                {{ active_count }} Active
+            </span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover promotions-table mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Name</th>
+                            <th scope="col">Type</th>
+                            <th scope="col">Value</th>
+                            <th scope="col">Applies To</th>
+                            <th scope="col">Free Item</th>
+                            <th scope="col">Date Range</th>
+                            <th scope="col">Priority</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for promo in promotions %}
+                        <tr>
+                            <td>
+                                <div class="promotion-name">{{ promo.name }}</div>
+                                {% if promo.description %}
+                                <div class="promotion-description">{{ promo.description }}</div>
+                                {% endif %}
+                            </td>
+                            <td>{{ promo.discount_type|upper }}</td>
+                            <td>
+                                {% if promo.discount_type == 'percentage' %}
+                                    {{ promo.discount_percentage }}%
+                                {% elif promo.discount_type == 'fixed' %}
+                                    KSh {{ promo.discount_amount|default('0.00', true)|float|format_currency }}
+                                {% elif promo.discount_type == 'btgtf' %}
+                                    Buy {{ promo.min_quantity }} Get {{ promo.free_quantity }} Free
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if promo.product_name %}
+                                    {{ promo.product_name }}
+                                {% elif promo.category_name %}
+                                    <span class="badge bg-info">{{ promo.category_name }}</span>
+                                {% else %}
+                                    <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if promo.discount_type == 'btgtf' %}
+                                    {% if promo.free_product_name %}
+                                        {{ promo.free_product_name }}
+                                    {% elif promo.free_category_name %}
+                                        <span class="badge bg-info">{{ promo.free_category_name }}</span>
+                                    {% else %}
+                                        Same
+                                    {% endif %}
+                                {% else %}
+                                    <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <small>
+                                    {{ promo.start_date|format_date }}<br>
+                                    {% if promo.end_date %}
+                                    <span class="text-muted">to</span> {{ promo.end_date|format_date }}
+                                    {% else %}
+                                    <span class="text-muted">(No end date)</span>
+                                    {% endif %}
+                                </small>
+                            </td>
+                            <td>{{ promo.priority }}</td>
+                            <td>
+                                {% if promo.start_date <= today and (promo.end_date is none or promo.end_date >= today) %}
+                                    <span class="badge bg-success">Active</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">Inactive</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="btn-group" role="group">
+                                    <a href="{{ url_for('edit_promotion', promotion_id=promo.promotion_id) }}"
+                                       class="btn btn-sm btn-outline-primary"
+                                       title="Edit Promotion">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+                                    <form action="{{ url_for('delete_promotion', promotion_id=promo.promotion_id) }}"
+                                          method="POST" class="d-inline">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger"
+                                                title="Delete Promotion"
+                                                onclick="return confirm('Are you sure you want to delete this promotion?')">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="9" class="text-center py-4 no-promotions">
+                                No promotions found. <a href="{{ url_for('add_promotion') }}" class="text-primary">Create one?</a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

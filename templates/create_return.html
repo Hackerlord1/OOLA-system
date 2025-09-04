@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+
+{% block title %}Create Return - OOLA DB{% endblock %}
+
+{% block extra_css %}
+<style>
+    .input-error { border-color: #ef4444; }
+    .error-message { color: #ef4444; font-size: 0.75rem; }
+    .warning-message { color: #d97706; font-size: 0.75rem; }
+    .input-highlight { background-color: #f0f9ff; }
+    .return-row:hover { background-color: #f8fafc; }
+    .free-item { background-color: #e5e7eb; opacity: 0.9; font-style: italic; }
+    .free-item-note { color: #4b5563; font-size: 0.875rem; margin-top: 0.25rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container mx-auto">
+    <h2 class="text-xl font-semibold mb-4">Create Return for Order #{{ order.order_id }}</h2>
+
+    <div class="bg-white p-4 rounded-lg shadow mb-6">
+        <h3 class="text-lg font-medium mb-4">Order Details</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-2">
+            <div>
+                <p class="font-semibold">Warehouse:</p>
+                <p class="text-blue-600 font-medium">{{ warehouse.warehouse_name or 'Not Assigned' }}</p>
+            </div>
+            <div>
+                <p class="font-semibold">Order Date:</p>
+                <p>{{ order.order_date.strftime('%Y-%m-%d %H:%M:%S') }}</p>
+            </div>
+            <div>
+                <p class="font-semibold">Order ID:</p>
+                <p>{{ order.order_id }}</p>
+            </div>
+            <div>
+                <p class="font-semibold">Order Status:</p>
+                <p>{{ order.status or 'Closed' }}</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white p-4 rounded-lg shadow">
+        <h3 class="text-lg font-medium mb-4">Return Items</h3>
+
+        <form method="POST" action="{{ url_for('returns.create_return', order_id=order.order_id) }}" id="return-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="warehouse_id" value="{{ warehouse.warehouse_id }}">
+
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead>
+                        <tr class="bg-gray-100">
+                            <th class="p-2 text-left">SKU</th>
+                            <th class="p-2 text-left">Product</th>
+                            <th class="p-2 text-left">Ordered Cartons</th>
+                            <th class="p-2 text-left">Ordered Dozens</th>
+                            <th class="p-2 text-left">Ordered Pieces</th>
+                            <th class="p-2 text-left">Ordered Total Pieces</th>
+                            <th class="p-2 text-left">Already Returned</th>
+                            <th class="p-2 text-left">Return Cartons</th>
+                            <th class="p-2 text-left">Return Dozens</th>
+                            <th class="p-2 text-left">Return Pieces</th>
+                            <th class="p-2 text-left">Return Total Pieces</th>
+                            <th class="p-2 text-left">Reason</th>
+                        </tr>
+                    </thead>
+                    <tbody id="items-table">
+                        <!-- PAID ITEMS -->
+                        {% for item in order_items %}
+                            {% if not item.is_free_item %}
+                                <tr class="return-row">
+                                    <td class="p-2 border-b">{{ item.sku_code }}</td>
+                                    <td class="p-2 border-b">
+                                        {{ item.product_name }}
+                                    </td>
+                                    <td class="p-2 border-b">{{ item.ctns }}</td>
+                                    <td class="p-2 border-b">{{ item.dzns }}</td>
+                                    <td class="p-2 border-b">{{ item.pcs }}</td>
+                                    <td class="p-2 border-b">{{ item.total_pieces }}</td>
+                                    <td class="p-2 border-b">{{ item.already_returned }}</td>
+
+                                    <td class="p-2 border-b">
+                                        <input type="number" name="items[{{ loop.index0 }}].ctns"
+                                               value="0" min="0"
+                                               class="w-full border border-gray-300 rounded-md p-1 text-sm">
+                                    </td>
+                                    <td class="p-2 border-b">
+                                        <input type="number" name="items[{{ loop.index0 }}].dzns"
+                                               value="0" min="0"
+                                               class="w-full border border-gray-300 rounded-md p-1 text-sm">
+                                    </td>
+                                    <td class="p-2 border-b">
+                                        <input type="number" name="items[{{ loop.index0 }}].pcs"
+                                               value="0" min="0"
+                                               class="w-full border border-gray-300 rounded-md p-1 text-sm">
+                                    </td>
+                                    <td class="p-2 border-b">
+                                        <input type="number" name="items[{{ loop.index0 }}].total_pieces"
+                                               value="0" min="0" readonly
+                                               class="w-full border border-gray-300 rounded-md p-1 text-sm bg-gray-100">
+                                    </td>
+                                    <td class="p-2 border-b">
+                                        <input type="text" name="items[{{ loop.index0 }}].reason"
+                                               class="w-full border border-gray-300 rounded-md p-1 text-sm">
+                                        <input type="hidden" name="items[{{ loop.index0 }}].order_item_id"
+                                               value="{{ item.order_item_id }}">
+                                    </td>
+                                </tr>
+                            {% endif %}
+                        {% endfor %}
+
+                        <!-- AUTO-REVERSED FREE ITEMS (read-only) -->
+                        {% if free_returns %}
+                            <tr class="bg-yellow-50">
+                                <td colspan="12" class="p-2 font-semibold text-sm text-yellow-700">
+                                    Automatically reversed free items (BTGTF)
+                                </td>
+                            </tr>
+                            {% for free in free_returns %}
+                                <tr class="free-item">
+                                    <td class="p-2 border-b">{{ free.sku_code or '' }}</td>
+                                    <td class="p-2 border-b">
+                                        {{ free.product_name or 'Free Item' }}
+                                        <div class="free-item-note">Auto-reversed by system</div>
+                                    </td>
+                                    <td class="p-2 border-b">0</td>
+                                    <td class="p-2 border-b">0</td>
+                                    <td class="p-2 border-b">0</td>
+                                    <td class="p-2 border-b">{{ free.original_free or 0 }}</td>
+                                    <td class="p-2 border-b">{{ free.already_returned or 0 }}</td>
+                                    <td class="p-2 border-b">
+                                        <input type="number" value="{{ free.ctns }}" readonly
+                                               class="w-full p-1 text-sm bg-gray-100 cursor-not-allowed">
+                                    </td>
+                                    <td class="p-2 border-b">
+                                        <input type="number" value="{{ free.dzns }}" readonly
+                                               class="w-full p-1 text-sm bg-gray-100 cursor-not-allowed">
+                                    </td>
+                                    <td class="p-2 border-b">
+                                        <input type="number" value="{{ free.pcs }}" readonly
+                                               class="w-full p-1 text-sm bg-gray-100 cursor-not-allowed">
+                                    </td>
+                                    <td class="p-2 border-b">
+                                        <input type="number" name="items[free][{{ loop.index }}].total_pieces"
+                                               value="{{ free.return_qty }}" readonly
+                                               class="w-full p-1 text-sm bg-gray-100 cursor-not-allowed">
+                                    </td>
+                                    <td class="p-2 border-b">
+                                        <input type="text" readonly
+                                               value="{{ free.reason or 'Auto-return BTGTF' }}"
+                                               class="w-full p-1 text-sm bg-gray-100 cursor-not-allowed">
+                                        <input type="hidden" name="items[free][{{ loop.index }}].order_item_id"
+                                               value="{{ free.order_item_id }}">
+                                        <input type="hidden" name="items[free][{{ loop.index }}].product_id"
+                                               value="{{ free.product_id }}">
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="mt-4">
+                <button type="submit" class="bg-blue-500 text-white px-4 py-2 rounded-md hover:bg-blue-600">
+                    Submit Return
+                </button>
+                <a href="{{ url_for('returns.rets') }}" class="ml-2 inline-block text-blue-500 hover:text-blue-700">
+                    Cancel
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const table = document.getElementById('items-table');
+    const items = {{ order_items | tojson }};
+
+    table.querySelectorAll('input[type="number"]').forEach(input => {
+        input.addEventListener('input', () => {
+            const row = input.closest('tr');
+            const idx = parseInt(input.name.match(/\[(\d+)\]/)[1]);
+            const ctns = parseInt(row.querySelector(`input[name="items[${idx}].ctns"]`).value) || 0;
+            const dzns = parseInt(row.querySelector(`input[name="items[${idx}].dzns"]`).value) || 0;
+            const pcs  = parseInt(row.querySelector(`input[name="items[${idx}].pcs"]`).value)   || 0;
+            const ppc  = items[idx].pieces_per_case;
+            const total = ctns * ppc + dzns * 12 + pcs;
+            row.querySelector(`input[name="items[${idx}].total_pieces"]`).value = total;
+        });
+    });
+});
+</script>
+{% endblock %}

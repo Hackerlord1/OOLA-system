@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Roles - Sales & Inventory Management System{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <h2 class="text-2xl font-semibold text-gray-800 mb-6">Manage Roles and Permissions</h2>
+
+    <!-- Side-by-side layout container -->
+    <div class="flex flex-col lg:flex-row gap-6">
+        <!-- Assign Permission Form - Left Section -->
+        <div class="lg:w-1/3">
+            <div class="bg-white p-6 rounded-lg shadow-sm">
+                <h3 class="text-lg font-medium text-gray-700 mb-4">Assign Permission to Role</h3>
+                <form method="POST" action="{{ url_for('manage_roles') }}" class="space-y-4">
+                    
+                        <label for="role_id" class="block text-sm font-medium text-gray-600">Role</label>
+                        <select name="role_id" id="role_id" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 text-sm" required>
+                            <option value="" disabled selected>Select a role</option>
+                            {% for role in roles %}
+                                <option value="{{ role.role_id }}">{{ role.role_name }}{% if role.description %} - {{ role.description }}{% endif %}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label for="permission_id" class="block text-sm font-medium text-gray-600">Permission</label>
+                        <select name="permission_id" id="permission_id" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 text-sm" required>
+                            <option value="" disabled selected>Select a permission</option>
+                            {% for perm in permissions %}
+                                <option value="{{ perm.permission_id }}">{{ perm.permission_name }}{% if perm.description %} - {{ perm.description }}{% endif %}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <input type="hidden" name="action" value="add">
+                    <button type="submit" class="w-full bg-blue-600 text-white px-4 py-2 rounded-md text-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        Assign Permission
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Current Role-Permission Mappings - Right Section -->
+        <div class="lg:w-2/3">
+            <div class="bg-white p-6 rounded-lg shadow-sm h-full">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-lg font-medium text-gray-700">Current Role-Permission Mappings</h3>
+                    <span class="text-sm text-gray-500">{{ role_permissions|length }} mappings</span>
+                </div>
+                
+                {% if role_permissions %}
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Permission</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                {% for rp in role_permissions %}
+                                    <tr>
+                                        <td class="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">
+                                            <span class="font-medium">{{ rp.role_name }}</span>
+                                            {% if rp.role_description %}
+                                            <p class="text-xs text-gray-500 mt-1">{{ rp.role_description }}</p>
+                                            {% endif %}
+                                        </td>
+                                        <td class="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">
+                                            <span class="font-medium">{{ rp.permission_name }}</span>
+                                            {% if rp.permission_description %}
+                                            <p class="text-xs text-gray-500 mt-1">{{ rp.permission_description }}</p>
+                                            {% endif %}
+                                        </td>
+                                        <td class="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">
+                                            <form method="POST" action="{{ url_for('manage_roles') }}" onsubmit="return confirm('Are you sure you want to remove this permission?');">
+                                                
+                                                <input type="hidden" name="role_permission_id" value="{{ rp.role_permission_id }}">
+                                                <input type="hidden" name="action" value="remove">
+                                                <button type="submit" class="bg-red-600 text-white px-3 py-1 rounded-md text-xs hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500">
+                                                    Remove
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="bg-gray-50 p-4 rounded-md">
+                        <p class="text-sm text-gray-600 italic">No role-permission mappings found.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Navigation -->
+    <div class="mt-6 text-center lg:text-left">
+        <a href="{{ url_for('index') }}" class="inline-flex items-center text-blue-600 hover:text-blue-800 text-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+            </svg>
+            Back to Dashboard
+        </a>
+    </div>
+</div>
+{% endblock %}

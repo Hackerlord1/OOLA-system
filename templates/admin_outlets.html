@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Outlets - Sales & Inventory Management System</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100">
+    {% extends "base.html" %}
+    {% block content %}
+    <div class="container mx-auto p-6 flex flex-col md:flex-row gap-6">
+        <!-- Outlets Table -->
+        <div class="w-full md:w-2/3">
+            <h1 class="text-2xl font-bold mb-6 text-gray-800">Manage Outlets</h1>
+            {% if outlets %}
+            <div class="overflow-x-auto">
+                <table class="min-w-full bg-white border border-gray-200">
+                    <thead>
+                        <tr class="bg-gray-50">
+                            <th class="py-2 px-4 border-b text-left text-sm font-medium text-gray-700">ID</th>
+                            <th class="py-2 px-4 border-b text-left text-sm font-medium text-gray-700">Name</th>
+                            <th class="py-2 px-4 border-b text-left text-sm font-medium text-gray-700">Channel</th>
+                            <th class="py-2 px-4 border-b text-left text-sm font-medium text-gray-700">KRA PIN</th>
+                            <th class="py-2 px-4 border-b text-left text-sm font-medium text-gray-700">Phone</th>
+                                                        
+                            <th class="py-2 px-4 border-b text-left text-sm font-medium text-gray-700">Territory</th>
+                            
+                            
+                            <th class="py-2 px-4 border-b text-left text-sm font-medium text-gray-700">Sales Rep</th>
+                            <th class="py-2 px-4 border-b text-left text-sm font-medium text-gray-700">Status</th>
+                            <th class="py-2 px-4 border-b text-left text-sm font-medium text-gray-700">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for outlet in outlets %}
+                        <tr class="hover:bg-gray-50">
+                            <td class="py-2 px-4 border-b text-sm text-gray-700">{{ outlet.outlet_id }}</td>
+                            <td class="py-2 px-4 border-b text-sm text-gray-700">{{ outlet.outlet_name }}</td>
+                            <td class="py-2 px-4 border-b text-sm text-gray-700">{{ outlet.outlet_type_name }}</td>
+                            <td class="py-2 px-4 border-b text-sm text-gray-700">{{ outlet.kra_pin or '-' }}</td>
+                            <td class="py-2 px-4 border-b text-sm text-gray-700">{{ outlet.phone }}</td>
+                            
+                            
+                            <td class="py-2 px-4 border-b text-sm text-gray-700">{{ outlet.territory or '-' }}</td>
+                            
+                            
+                            <td class="py-2 px-4 border-b text-sm text-gray-700">{{ outlet.sales_rep or '-' }}</td>
+                            <td class="py-2 px-4 border-b text-sm text-gray-700">{{ outlet.status or 'Pending' }}</td>
+                            <td class="py-2 px-4 border-b text-sm text-gray-700">
+                                <a href="{{ url_for('manage_outlets', outlet_id=outlet.outlet_id) }}" class="edit-outlet text-blue-600 hover:text-blue-800" data-outlet-id="{{ outlet.outlet_id }}">
+                                    <svg class="w-5 h-5 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                                    </svg>
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-gray-600">No outlets found.</p>
+            {% endif %}
+        </div>
+
+        <!-- Edit Form Container -->
+        <div class="w-full md:w-1/3">
+            <div id="edit-form-container" class="bg-white p-6 rounded-lg shadow-md {% if not selected_outlet %}hidden{% endif %}">
+                <h2 class="text-xl font-bold mb-4 text-gray-800">Edit Outlet</h2>
+                <form method="POST" action="{{ url_for('manage_outlets') }}">
+                    {{ form.hidden_tag() }}
+                    <input type="hidden" name="outlet_id" value="{{ selected_outlet.outlet_id if selected_outlet else '' }}">
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700">{{ form.name.label }}</label>
+                        {{ form.name(class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500") }}
+                        {% if form.name.errors %}
+                            {% for error in form.name.errors %}
+                                <span class="text-red-600 text-sm">{{ error }}</span>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700">{{ form.outlet_type.label }}</label>
+                        {{ form.outlet_type(class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500") }}
+                        {% if form.outlet_type.errors %}
+                            {% for error in form.outlet_type.errors %}
+                                <span class="text-red-600 text-sm">{{ error }}</span>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700">{{ form.phone.label }}</label>
+                        {{ form.phone(class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500") }}
+                        {% if form.phone.errors %}
+                            {% for error in form.phone.errors %}
+                                <span class="text-red-600 text-sm">{{ error }}</span>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700">{{ form.email.label }}</label>
+                        {{ form.email(class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500") }}
+                        {% if form.email.errors %}
+                            {% for error in form.email.errors %}
+                                <span class="text-red-600 text-sm">{{ error }}</span>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700">{{ form.latitude.label }}</label>
+                        {{ form.latitude(class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500") }}
+                        {% if form.latitude.errors %}
+                            {% for error in form.latitude.errors %}
+                                <span class="text-red-600 text-sm">{{ error }}</span>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700">{{ form.longitude.label }}</label>
+                        {{ form.longitude(class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500") }}
+                        {% if form.longitude.errors %}
+                            {% for error in form.longitude.errors %}
+                                <span class="text-red-600 text-sm">{{ error }}</span>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700">{{ form.area.label }}</label>
+                        {{ form.area(class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500") }}
+                        {% if form.area.errors %}
+                            {% for error in form.area.errors %}
+                                <span class="text-red-600 text-sm">{{ error }}</span>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700">{{ form.territory.label }}</label>
+                        {{ form.territory(class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500") }}
+                        {% if form.territory.errors %}
+                            {% for error in form.territory.errors %}
+                                <span class="text-red-600 text-sm">{{ error }}</span>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700">{{ form.building_description.label }}</label>
+                        {{ form.building_description(class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500") }}
+                        {% if form.building_description.errors %}
+                            {% for error in form.building_description.errors %}
+                                <span class="text-red-600 text-sm">{{ error }}</span>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700">{{ form.kra_pin.label }}</label>
+                        {{ form.kra_pin(class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500") }}
+                        {% if form.kra_pin.errors %}
+                            {% for error in form.kra_pin.errors %}
+                                <span class="text-red-600 text-sm">{{ error }}</span>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700">{{ form.rep_id.label }}</label>
+                        {{ form.rep_id(class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500") }}
+                        {% if form.rep_id.errors %}
+                            {% for error in form.rep_id.errors %}
+                                <span class="text-red-600 text-sm">{{ error }}</span>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700">{{ form.status.label }}</label>
+                        {{ form.status(class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500") }}
+                        {% if form.status.errors %}
+                            {% for error in form.status.errors %}
+                                <span class="text-red-600 text-sm">{{ error }}</span>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                    <div class="flex space-x-4">
+                        <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700">Save Changes</button>
+                        <button type="button" id="cancel-edit" class="bg-gray-300 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-400">Cancel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const editLinks = document.querySelectorAll('.edit-outlet');
+            const formContainer = document.getElementById('edit-form-container');
+            const cancelButton = document.getElementById('cancel-edit');
+
+            editLinks.forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const outletId = link.getAttribute('data-outlet-id');
+                    window.location.href = '{{ url_for("manage_outlets") }}?outlet_id=' + outletId;
+                    formContainer.classList.remove('hidden');
+                });
+            });
+
+            cancelButton.addEventListener('click', () => {
+                window.location.href = '{{ url_for("manage_outlets") }}';
+                formContainer.classList.add('hidden');
+            });
+        });
+    </script>
+    {% endblock %}
+</body>
+</html>

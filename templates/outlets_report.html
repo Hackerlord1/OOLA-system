@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Outlets Report - OOLA Inventory System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100">
+    {% extends "base.html" %}
+    {% block content %}
+    <div class="container mx-auto p-6">
+        <h1 class="text-2xl font-bold mb-6 text-gray-800">Outlets Report</h1>
+        {% if outlets %}
+        <div class="overflow-x-auto">
+            <table class="min-w-full bg-white border border-gray-200">
+                <thead>
+                    <tr class="bg-gray-50">
+                        <th class="py-2 px-4 border-b text-left text-sm font-medium text-gray-700">ID</th>
+                        <th class="py-2 px-4 border-b text-left text-sm font-medium text-gray-700">Name</th>
+                        <th class="py-2 px-4 border-b text-left text-sm font-medium text-gray-700">Channel</th>
+                        <th class="py-2 px-4 border-b text-left text-sm font-medium text-gray-700">Phone</th>
+                        <th class="py-2 px-4 border-b text-left text-sm font-medium text-gray-700">Email</th>
+                        
+                        <th class="py-2 px-4 border-b text-left text-sm font-medium text-gray-700">Area</th>
+                        <th class="py-2 px-4 border-b text-left text-sm font-medium text-gray-700">Territory</th>
+                       
+                        <th class="py-2 px-4 border-b text-left text-sm font-medium text-gray-700">KRA PIN</th>
+                        <th class="py-2 px-4 border-b text-left text-sm font-medium text-gray-700">Sales Rep</th>
+                        
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for outlet in outlets %}
+                    <tr class="hover:bg-gray-50">
+                        <td class="py-2 px-4 border-b text-sm text-gray-700">{{ outlet.outlet_id }}</td>
+                        <td class="py-2 px-4 border-b text-sm text-gray-700">{{ outlet.outlet_name }}</td>
+                        <td class="py-2 px-4 border-b text-sm text-gray-700">{{ outlet.outlet_type_name }}</td>
+                        <td class="py-2 px-4 border-b text-sm text-gray-700">{{ outlet.phone }}</td>
+                        <td class="py-2 px-4 border-b text-sm text-gray-700">{{ outlet.email or '-' }}</td>
+                        
+                        <td class="py-2 px-4 border-b text-sm text-gray-700">{{ outlet.area or '-' }}</td>
+                        <td class="py-2 px-4 border-b text-sm text-gray-700">{{ outlet.territory or '-' }}</td>
+                        
+                        <td class="py-2 px-4 border-b text-sm text-gray-700">{{ outlet.kra_pin or '-' }}</td>
+                        <td class="py-2 px-4 border-b text-sm text-gray-700">{{ outlet.sales_rep or '-' }}</td>
+                        
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-gray-600">No outlets found.</p>
+        {% endif %}
+    </div>
+    {% endblock %}
+</body>
+</html>

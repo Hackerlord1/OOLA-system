@@ -1,0 +1,419 @@
+{% extends "base.html" %}
+
+{% block title %}Place Order{% endblock %}
+
+{% block extra_css %}
+<style>
+    .order-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 1rem;
+    }
+    .order-table th, .order-table td {
+        border: 1px solid #e2e8f0;
+        padding: 0.5rem;
+        text-align: left;
+    }
+    .order-table th {
+        background-color: #edf2f7;
+        font-weight: 600;
+    }
+    .order-table input[type="number"] {
+        width: 100%;
+        padding: 0.375rem;
+        border: 1px solid #cbd5e0;
+        border-radius: 0.25rem;
+        font-size: 0.875rem;
+        box-sizing: border-box;
+        text-align: right;
+    }
+    .order-table input[type="number"]:focus {
+        border-color: #4299e1;
+        outline: none;
+        box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.2);
+    }
+    .order-table input[disabled] {
+        background-color: #f7fafc;
+        cursor: not-allowed;
+    }
+    .order-table .error {
+        color: #e53e3e;
+        font-size: 0.75rem;
+        display: block;
+        margin-top: 0.25rem;
+    }
+    .order-table button {
+        background-color: #e53e3e;
+        color: white;
+        border: none;
+        padding: 0.375rem 0.75rem;
+        border-radius: 0.25rem;
+        cursor: pointer;
+        font-size: 0.875rem;
+    }
+    .order-table button:hover {
+        background-color: #c53030;
+    }
+    .action-buttons {
+        display: flex;
+        gap: 0.75rem;
+    }
+    .add-item-btn, .submit-btn {
+        padding: 0.5rem 1rem;
+        border: none;
+        border-radius: 0.25rem;
+        cursor: pointer;
+        font-size: 0.875rem;
+        font-weight: 500;
+    }
+    .add-item-btn {
+        background-color: #38a169;
+        color: white;
+    }
+    .add-item-btn:hover {
+        background-color: #2f855a;
+    }
+    .submit-btn {
+        background-color: #3182ce;
+        color: white;
+    }
+    .submit-btn:hover {
+        background-color: #2c5282;
+    }
+    .product-details {
+        display: none;
+        background: #f8fafc;
+        padding: 0.5rem;
+        margin-top: 0.25rem;
+        border-radius: 0.25rem;
+        font-size: 0.8125rem;
+        border-left: 3px solid #4299e1;
+    }
+    .product-details div {
+        margin: 0.1875rem 0;
+        display: flex;
+    }
+    .detail-label {
+        font-weight: 600;
+        color: #4a5568;
+        min-width: 5rem;
+    }
+    .detail-value {
+        flex: 1;
+    }
+    .promo-badge {
+        background-color: #38a169;
+        color: white;
+        padding: 0.125rem 0.375rem;
+        border-radius: 0.5rem;
+        font-size: 0.75rem;
+        margin-right: 0.25rem;
+        display: inline-block;
+        margin-top: 0.125rem;
+    }
+    .loading-spinner {
+        display: inline-block;
+        width: 0.75rem;
+        height: 0.75rem;
+        border: 2px solid rgba(0,0,0,0.1);
+        border-radius: 50%;
+        border-top-color: #3182ce;
+        animation: spin 1s ease-in-out infinite;
+        margin-left: 0.25rem;
+    }
+    @keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+    @media (max-width: 768px) {
+        .order-table th, .order-table td {
+            padding: 0.25rem;
+            font-size: 0.75rem;
+        }
+        .order-table input[type="number"] {
+            font-size: 0.75rem;
+            padding: 0.25rem;
+        }
+        .order-table button {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.75rem;
+        }
+        .action-buttons {
+            flex-direction: column;
+        }
+        .product-details div {
+            flex-direction: column;
+        }
+        .detail-label {
+            margin-bottom: 0.125rem;
+        }
+    }
+    select {
+        padding: 0.375rem;
+        border: 1px solid #cbd5e0;
+        border-radius: 0.25rem;
+        font-size: 0.875rem;
+        width: 100%;
+        box-sizing: border-box;
+        background-color: white;
+    }
+    select:focus {
+        border-color: #4299e1;
+        outline: none;
+        box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.2);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="bg-white rounded-lg shadow-sm p-4 md:p-6">
+    <h2 class="text-xl font-semibold mb-4">Place Order</h2>
+    
+    <form method="POST" onsubmit="return validateOrderForm()">
+        {{ form.hidden_tag() }}
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-gray-700 mb-1">{{ form.outlet_id.label }}</label>
+            {{ form.outlet_id(class="w-full") }}
+            {% for error in form.outlet_id.errors %}
+                <span class="text-red-500 text-xs">{{ error }}</span>
+            {% endfor %}
+        </div>
+        
+        <div class="overflow-x-auto">
+            <table class="order-table">
+                <thead>
+                    <tr>
+                        <th class="w-2/5">Product</th>
+                        <th>Cartons</th>
+                        <th>Dozens</th>
+                        <th>Pieces</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="order-items">
+                    {% for item in form.items %}
+                        <tr class="order-item" data-item-index="{{ loop.index0 }}">
+                            <td>
+                                {{ item.product_id(class="product-select w-full") }}
+                                <div class="product-details">
+                                    <div>
+                                        <span class="detail-label">Price +tax:</span>
+                                        <span class="detail-value product-price">-</span>
+                                    </div>
+                                    <div>
+                                        <span class="detail-label">Stock:</span>
+                                        <span class="detail-value product-stock">-</span>
+                                    </div>
+                                    <div>
+                                        <span class="detail-label">Promotions:</span>
+                                        <span class="detail-value product-promotions">None</span>
+                                    </div>
+                                </div>
+                                {% for error in item.product_id.errors %}
+                                    <span class="text-red-500 text-xs">{{ error }}</span>
+                                {% endfor %}
+                            </td>
+                            <td>
+                                {{ item.ctns(size=5, value=0, class="ctns-input w-full") }}
+                                {% for error in item.ctns.errors %}
+                                    <span class="text-red-500 text-xs">{{ error }}</span>
+                                {% endfor %}
+                            </td>
+                            <td>
+                                {{ item.dzns(size=5, value=0, class="dzns-input w-full") }}
+                                {% for error in item.dzns.errors %}
+                                    <span class="text-red-500 text-xs">{{ error }}</span>
+                                {% endfor %}
+                            </td>
+                            <td>
+                                {{ item.pcs(size=5, value=0, class="pcs-input w-full") }}
+                                {% for error in item.pcs.errors %}
+                                    <span class="text-red-500 text-xs">{{ error }}</span>
+                                {% endfor %}
+                            </td>
+                            <td>
+                                <button type="button" onclick="removeItem(this)">Remove</button>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        <div class="action-buttons mt-4">
+            <button type="button" class="add-item-btn" onclick="addItem()">Add Item</button>
+            {{ form.submit(class_="submit-btn") }}
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script>
+    // Product metadata from backend
+    const productsData = JSON.parse('{{ products | tojson | safe }}');
+
+    // Add new item row
+    function addItem() {
+        const items = $('#order-items');
+        const index = items.children().length;
+        const firstItem = items.children().first().clone();
+        
+        // Reset all values
+        firstItem.find('select, input').each(function() {
+            const name = $(this).attr('name').replace(/\d+/, index);
+            $(this).attr('name', name);
+            if ($(this).is('input')) $(this).val(0).prop('disabled', false);
+            if ($(this).is('select')) $(this).val('');
+        });
+        
+        // Reset product details
+        firstItem.find('.product-details').hide().find('.product-price, .product-stock').text('-');
+        firstItem.find('.product-promotions').text('None');
+        
+        firstItem.find('button').show();
+        items.append(firstItem);
+        updateRemoveButtons();
+        // Trigger product select change to set initial state
+        firstItem.find('.product-select').trigger('change');
+    }
+
+    // Remove item row
+    function removeItem(button) {
+        if ($('#order-items .order-item').length > 1) {
+            $(button).closest('tr').remove();
+            updateRemoveButtons();
+        }
+    }
+
+    // Update remove buttons visibility
+    function updateRemoveButtons() {
+        if ($('#order-items .order-item').length === 1) {
+            $('#order-items .order-item').find('button').hide();
+        } else {
+            $('#order-items .order-item').find('button').show();
+        }
+    }
+
+    // Form validation
+    function validateOrderForm() {
+        let valid = true;
+        $('#order-items .order-item').each(function() {
+            const productId = $(this).find('.product-select').val();
+            const ctns = parseInt($(this).find('.ctns-input').val()) || 0;
+            const dzns = parseInt($(this).find('.dzns-input').val()) || 0;
+            const pcs = parseInt($(this).find('.pcs-input').val()) || 0;
+            if (!productId) {
+                alert('Please select a product for each item.');
+                valid = false;
+                return false;
+            }
+            if (ctns === 0 && dzns === 0 && pcs === 0) {
+                alert('At least one quantity (Cartons, Dozens, or Pieces) must be greater than zero for each item.');
+                valid = false;
+                return false;
+            }
+            const product = productsData.find(p => p.product_id == productId);
+            if (product && product.is_individual && (ctns !== 0 || dzns !== 0)) {
+                alert(`Product ${product.name} is sold individually. Only pieces can be specified.`);
+                valid = false;
+                return false;
+            }
+        });
+        return valid;
+    }
+
+    // Update field states based on product selection
+    function updateFieldStates(selectElement) {
+        const productId = selectElement.value;
+        const row = $(selectElement).closest('.order-item');
+        const ctnsInput = row.find('.ctns-input');
+        const dznsInput = row.find('.dzns-input');
+        const pcsInput = row.find('.pcs-input');
+        const index = row.data('item-index');
+        
+        if (!productId) {
+            ctnsInput.prop('disabled', false).val(0);
+            dznsInput.prop('disabled', false).val(0);
+            pcsInput.prop('disabled', false).val(0);
+            return;
+        }
+
+        const product = productsData.find(p => p.product_id == productId);
+        if (product && product.is_individual) {
+            ctnsInput.prop('disabled', true).val(0).addClass('disabled');
+            dznsInput.prop('disabled', true).val(0).addClass('disabled');
+            pcsInput.prop('disabled', false).removeClass('disabled').focus();
+        } else {
+            ctnsInput.prop('disabled', false).removeClass('disabled');
+            dznsInput.prop('disabled', false).removeClass('disabled');
+            pcsInput.prop('disabled', false).removeClass('disabled');
+        }
+    }
+
+    // Load product details when selected
+    function loadProductDetails(selectElement) {
+        const productId = selectElement.value;
+        const detailsDiv = $(selectElement).next('.product-details');
+        const loadingIndicator = $('<span class="loading-spinner"></span>');
+        
+        // Update field states immediately using products array
+        updateFieldStates(selectElement);
+        
+        if (!productId) {
+            detailsDiv.hide();
+            return;
+        }
+
+        // Show loading state
+        detailsDiv.show().find('.detail-value').each(function() {
+            $(this).text('Loading...').append(loadingIndicator.clone());
+        });
+
+        // Fetch product details
+        $.get(`/get_product_details/${productId}`)
+            .done(function(data) {
+                if (data.error) {
+                    alert(data.error);
+                    return;
+                }
+
+                // Update the details display
+                detailsDiv.find('.product-price').text(`KSh ${parseFloat(data.unit_price).toFixed(2)}`);
+                detailsDiv.find('.product-stock').text(
+                    `${data.available_stock} pieces (${Math.floor(data.available_stock/data.pieces_per_case)} ctns)`
+                );
+
+                // Format promotions
+                if (data.active_promotions) {
+                    const promos = data.active_promotions.split(', ').map(p => 
+                        `<span class="promo-badge">${p}</span>`
+                    ).join('');
+                    detailsDiv.find('.product-promotions').html(promos || 'None');
+                } else {
+                    detailsDiv.find('.product-promotions').text('None');
+                }
+            })
+            .fail(function() {
+                detailsDiv.find('.detail-value').text('-');
+                detailsDiv.find('.product-promotions').text('Error loading');
+                alert('Failed to load product details. Please try again.');
+            });
+    }
+
+    // Initialize on page load
+    $(document).ready(function() {
+        updateRemoveButtons();
+        
+        // Set up event delegation for dynamic elements
+        $('#order-items').on('change', '.product-select', function() {
+            loadProductDetails(this);
+        });
+        
+        // Initialize existing selects
+        $('.product-select').each(function() {
+            if (this.value) loadProductDetails(this);
+        });
+    });
+</script>
+{% endblock %}

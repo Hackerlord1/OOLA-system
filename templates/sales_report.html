@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Sales Report{% endblock %}
+{% block content %}
+    <h1>Sales Report</h1>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <p class="{{ category }}">{{ message }}</p>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+    {% if results %}
+        <table>
+            <tr>
+                <th>Product</th>
+                <th>Total Sold</th>
+                <th>Revenue (Incl. Tax)</th>
+            </tr>
+            {% for row in results %}
+                <tr>
+                    <td>{{ row[0] }}</td>
+                    <td>{{ row[1] }}</td>
+                    <td>${{ row[2] }}</td>
+                </tr>
+            {% endfor %}
+        </table>
+    {% else %}
+        <p>No sales data</p>
+    {% endif %}
+    <a href="{{ url_for('index') }}">Back to Home</a>
+{% endblock %}
+<!-- Compare this snippet from templates/add_promotion.html: -->

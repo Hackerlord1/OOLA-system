@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    {% if csrf_token %}
+        <meta name="csrf-token" content="{{ csrf_token() }}">
+    {% endif %}
+    <title>{% block title %}OOLA DB{% endblock %}</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/vanilla-datatables@1.6.16/dist/vanilla-dataTables.min.css" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            font-size: 13px;
+            line-height: 2;
+            background-color: #f4f7fa;
+        }
+        .dropdown-menu {
+            transition: max-height 0.3s ease-in-out, opacity 0.3s ease-in-out;
+            max-height: 0;
+            opacity: 0;
+            overflow: hidden;
+        }
+        .dropdown-menu.open {
+            max-height: 300px;
+            opacity: 1;
+        }
+        .alert {
+            animation: fadeIn 0.3s ease-in;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 50;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.4);
+        }
+        .modal-content {
+            background-color: #fefefe;
+            margin: 5% auto;
+            padding: 20px;
+            border: 1px solid #888;
+            width: 90%;
+            max-width: 900px;
+            border-radius: 5px;
+        }
+        .subtable {
+            width: 100%;
+            margin-bottom: 15px;
+        }
+        .subtable th {
+            background-color: #e6e6e6;
+        }
+        .promo-badge {
+            font-size: 0.75rem;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+        }
+        .promo-active {
+            background-color: #d1fae5;
+            color: #065f46;
+        }
+        .promo-expired {
+            background-color: #fee2e2;
+            color: #b91c1c;
+        }
+        .promo-upcoming {
+            background-color: #dbeafe;
+            color: #1e40af;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .top-nav {
+            background-color: #2d3748;
+        }
+        .top-nav-item {
+            position: relative;
+        }
+        .top-nav-dropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            background-color: white;
+            min-width: 200px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            z-index: 50;
+            border-radius: 0.25rem;
+        }
+        .mobile-menu-button {
+            display: none;
+        }
+        @media (max-width: 768px) {
+            .mobile-menu-button {
+                display: block;
+            }
+            .top-nav-items {
+                display: none;
+                position: absolute;
+                top: 100%;
+                left: 0;
+                right: 0;
+                background-color: #2d3748;
+                z-index: 40;
+            }
+            .top-nav-items.open {
+                display: block;
+            }
+            .top-nav-item {
+                width: 100%;
+            }
+            .top-nav-dropdown {
+                position: static;
+                box-shadow: none;
+                background-color: #4a5568;
+            }
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body class="flex flex-col min-h-screen">
+    <!-- Header -->
+    <header class="bg-gray-800 text-white p-4">
+        <div class="container mx-auto">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center">
+                    <button id="mobile-menu-toggle" class="mobile-menu-button mr-4 focus:outline-none md:hidden">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="https://www.w3.org/TR/2018/CR-SVG2-20181004/">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                        </svg>
+                    </button>
+                    <div>
+                        <h1 class="text-lg font-semibold">OOLA DB</h1>
+                    </div>
+                </div>
+                {% if current_user.is_authenticated %}
+                    <div class="flex items-center space-x-4">
+                        <p class="text-xs text-blue-400">Welcome, {{ current_user.first_name }}</p>
+                        <form method="POST" action="{{ url_for('logout') }}" class="inline">
+                            {% if csrf_token %}
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            {% endif %}
+                            <button type="submit" class="text-sm text-blue-300 hover:text-blue-100 focus:outline-none">
+                                Logout
+                            </button>
+                        </form>
+                    </div>
+                {% else %}
+                    <a href="{{ url_for('login') }}" class="text-sm text-blue-300 hover:text-blue-100">Login</a>
+                {% endif %}
+            </div>
+
+            <!-- Top Navigation -->
+            {% if current_user.is_authenticated %}
+            <nav class="top-nav mt-4">
+                <div class="top-nav-items" id="top-nav-items">
+                    <ul class="flex flex-col md:flex-row space-y-2 md:space-y-0 md:space-x-2">
+                        <!-- Outlets Menu -->
+                        <li class="top-nav-item">
+                            <button class="dropdown-toggle w-full text-left px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 rounded" data-target="outlets-menu">Outlets</button>
+                            <ul class="dropdown-menu top-nav-dropdown" id="outlets-menu">
+                                {% if current_user.has_permission('outlets') %}
+                                <li><a href="{{ url_for('add_outlet') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Add Outlet</a></li>
+                                <li><a href="{{ url_for('mass_import_outlets') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Mass Import Outlets</a></li>
+                                <li><a href="{{ url_for('manage_outlets') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Manage Outlets</a></li>
+                                <li><a href="{{ url_for('outlets_report') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Outlets Report</a></li>
+                                {% endif %}
+                                {% if current_user.has_permission('orders') %}
+                                <li><a href="{{ url_for('view_pjp') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">View PJP Schedule</a></li>
+                                {% endif %}
+                            </ul>
+                        </li>
+                        
+                        <!-- Orders Menu -->
+                        <li class="top-nav-item">
+                            <button class="dropdown-toggle w-full text-left px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 rounded" data-target="orders-menu">Orders</button>
+                            <ul class="dropdown-menu top-nav-dropdown" id="orders-menu">
+                                {% if current_user.has_permission('orders') %}
+                                <li><a href="{{ url_for('place_order') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Place Order</a></li>
+                                <li><a href="{{ url_for('orders_dashboard') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Active Orders</a></li>
+                                <li><a href="{{ url_for('closed_orders') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Closed Orders</a></li>
+                                <li><a href="{{ url_for('returns.rets') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Returns</a></li>
+                                <li><a href="{{ url_for('returns.returns_report') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">View Returns Report</a></li>
+                                
+                                {% endif %}
+                            </ul>
+                        </li>
+
+                        <!-- Stocks Menu -->
+                        <li class="top-nav-item">
+                            <button class="dropdown-toggle w-full text-left px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 rounded" data-target="stocks-menu">Stocks</button>
+                            <ul class="dropdown-menu top-nav-dropdown" id="stocks-menu">
+                                {% if current_user.has_permission('stocks') %}
+                                <li><a href="{{ url_for('add_product') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Add Product</a></li>
+                                <li><a href="{{ url_for('stock.view_products') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">View Products</a></li>
+                                <li><a href="{{ url_for('stock.manage_inventory') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Manage Inventory</a></li>
+                                <li><a href="{{ url_for('stock.receive_stock') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Receive Stock</a></li>
+                                <li><a href="{{ url_for('stock.stock_transfer') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Stock Transfer</a></li>
+                                <li><a href="{{ url_for('stock.low_stock') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Low Stock</a></li>
+                                <li><a href="{{ url_for('stock_receipts') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Stock Receipts</a></li>
+                                <li><a href="{{ url_for('stock.inventory_levels') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Inventory Levels</a></li>
+                                {% endif %}
+                            </ul>
+                        </li>
+
+                        <!-- Promotions Menu -->
+                        <li class="top-nav-item">
+                            <button class="dropdown-toggle w-full text-left px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 rounded" data-target="promotions-menu">Promotions</button>
+                            <ul class="dropdown-menu top-nav-dropdown" id="promotions-menu">
+                                {% if current_user.has_permission('promotions') %}
+                                <li><a href="{{ url_for('view_promotions') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">View All Promotions</a></li>
+                                <li><a href="{{ url_for('add_promotion') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Add New Promotion</a></li>
+                                <li><a href="{{ url_for('promotions_report') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Promotion Analytics</a></li>
+                                {% endif %}
+                            </ul>
+                        </li>
+
+                        <!-- Reports Menu -->
+                        <li class="top-nav-item">
+                            <button class="dropdown-toggle w-full text-left px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 rounded" data-target="reports-menu">Reports</button>
+                            <ul class="dropdown-menu top-nav-dropdown" id="reports-menu">
+                                {% if current_user.has_permission('reports') %}
+                                <li><a href="{{ url_for('sales_report') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Sales Report</a></li>
+                                <li><a href="{{ url_for('rep_kpi') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Rep KPIs</a></li>
+                                <li><a href="{{ url_for('outlets_report') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Outlets Report</a></li>
+                                <li><a href="{{ url_for('promotions_report') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Promotion Report</a></li>
+                                <li><a href="{{ url_for('stock.inventory_levels') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Inventory Report</a></li>
+                                {% endif %}
+                            </ul>
+                        </li>
+
+                        <!-- Warehouses Menu -->
+                        <li class="top-nav-item">
+                            <button class="dropdown-toggle w-full text-left px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 rounded" data-target="warehouses-menu">Warehouses</button>
+                            <ul class="dropdown-menu top-nav-dropdown" id="warehouses-menu">
+                                {% if current_user.has_permission('settings') %}
+                                <li><a href="{{ url_for('add_warehouse') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Add Warehouse</a></li>
+                                {% endif %}
+                            </ul>
+                        </li>
+
+                        <!-- Settings Menu -->
+                        <li class="top-nav-item">
+                            <button class="dropdown-toggle w-full text-left px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 rounded" data-target="settings-menu">Settings</button>
+                            <ul class="dropdown-menu top-nav-dropdown" id="settings-menu">
+                                {% if current_user.has_permission('settings') %}
+                                <li><a href="{{ url_for('manage_users') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Manage Users</a></li>
+                                <li><a href="{{ url_for('manage_roles') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Manage Permissions</a></li>
+                                <li><a href="{{ url_for('active_users') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Active Users</a></li>
+                                <li><a href="{{ url_for('assign_warehouse') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Assign Warehouse</a></li>
+                                <li><a href="{{ url_for('register') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Create User</a></li>
+                                <li><a href="{{ url_for('manage_pjp') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Manage PJP Schedule</a></li>
+                                <li><a href="{{ url_for('manage_pjp_outlets') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Manage PJP Outlet Assignments</a></li>
+                                {% endif %}
+                            </ul>
+                        </li>
+                    </ul>
+                </div>
+            </nav>
+            {% endif %}
+        </div>
+    </header>
+    
+    <!-- Main Content -->
+    <main class="flex-1 p-4 md:p-6 container mx-auto">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert bg-{{ 'green' if category == 'success' else 'red' }}-100 text-{{ 'green' if category == 'success' else 'red' }}-800 p-3 rounded-md mb-4 text-sm shadow-sm">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Promotion Analytics Modal -->
+    <div id="promotionAnalyticsModal" class="modal">
+        <div class="modal-content" style="max-width: 1200px;">
+            <span class="close-modal float-right text-2xl cursor-pointer" onclick="closeModal()">×</span>
+            <h3 class="text-lg font-semibold mb-4" id="modalPromoTitle">Promotion Analytics</h3>
+            <div class="flex mb-4 space-x-2">
+                <button class="px-3 py-1 bg-blue-500 text-white rounded" onclick="showPromoTab('summary')">Summary</button>
+                <button class="px-3 py-1 bg-blue-500 text-white rounded" onclick="showPromoTab('performance')">Performance</button>
+                <button class="px-3 py-1 bg-blue-500 text-white rounded" onclick="showPromoTab('orders')">Order Details</button>
+                <button class="px-3 py-1 bg-blue-500 text-white rounded" onclick="showPromoTab('products')">Product Impact</button>
+            </div>
+            <div id="promotionAnalyticsContent" class="overflow-auto max-h-[70vh]">
+                <!-- Content will be loaded dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-gray-800 text-white text-center p-3 text-xs">
+        <p>© {{ now.year }} OOLA DB | Time: {{ now.strftime('%I:%M %p EAT') }}</p>
+    </footer>
+
+    <!-- JavaScript Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vanilla-datatables@1.6.16/dist/vanilla-dataTables.min.js"></script>
+    
+    <!-- Base JavaScript -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Mobile menu toggle
+            const mobileMenuToggle = document.getElementById('mobile-menu-toggle');
+            const topNavItems = document.getElementById('top-nav-items');
+            
+            mobileMenuToggle.addEventListener('click', () => {
+                topNavItems.classList.toggle('open');
+            });
+
+            // Dropdown Toggle
+            const dropdownToggles = document.querySelectorAll('.dropdown-toggle');
+            dropdownToggles.forEach(toggle => {
+                toggle.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const targetId = toggle.getAttribute('data-target');
+                    const dropdownMenu = document.getElementById(targetId);
+                    const isOpen = dropdownMenu.classList.contains('open');
+                    
+                    // Close all dropdowns
+                    document.querySelectorAll('.dropdown-menu').forEach(menu => {
+                        if (menu.id !== targetId) {
+                            menu.classList.remove('open');
+                        }
+                    });
+                    
+                    // Toggle the clicked dropdown
+                    dropdownMenu.classList.toggle('open');
+                });
+                
+                // Hover support for desktop
+                if (window.innerWidth >= 768) {
+                    toggle.addEventListener('mouseenter', () => {
+                        const targetId = toggle.getAttribute('data-target');
+                        document.getElementById(targetId).classList.add('open');
+                    });
+                    toggle.parentElement.addEventListener('mouseleave', () => {
+                        const targetId = toggle.getAttribute('data-target');
+                        document.getElementById(targetId).classList.remove('open');
+                    });
+                }
+            });
+
+            // Close dropdowns when clicking outside
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.dropdown-toggle') && !e.target.closest('.dropdown-menu')) {
+                    document.querySelectorAll('.dropdown-menu').forEach(menu => {
+                        menu.classList.remove('open');
+                    });
+                }
+            });
+
+            // Initialize DataTables
+            document.querySelectorAll('.datatable').forEach(table => {
+                new DataTable(table, {
+                    searchable: true,
+                    perPage: 25,
+                    perPageSelect: [10, 25, 50, 100],
+                    fixedColumns: true
+                });
+            });
+        });
+
+        // Modal functions
+        function openPromoModal() {
+            document.getElementById('promotionAnalyticsModal').style.display = 'block';
+        }
+
+        function closeModal() {
+            document.getElementById('promotionAnalyticsModal').style.display = 'none';
+        }
+
+        // Show different tabs in promotion analytics modal
+        function showPromoTab(tabName) {
+            const promotionId = document.getElementById('promotionAnalyticsModal').dataset.promotionId;
+            loadPromoTab(tabName, promotionId);
+        }
+
+        // Load promotion tab content
+        function loadPromoTab(tabName, promotionId) {
+            fetch(`/api/promotions/${promotionId}/${tabName}`)
+                .then(response => response.json())
+                .then(data => {
+                    let content = '';
+                    
+                    switch(tabName) {
+                        case 'summary':
+                            content = generatePromoSummary(data);
+                            break;
+                        case 'performance':
+                            content = generatePromoPerformance(data);
+                            break;
+                        case 'orders':
+                            content = generatePromoOrders(data);
+                            break;
+                        case 'products':
+                            content = generatePromoProducts(data);
+                            break;
+                    }
+                    
+                    document.getElementById('promotionAnalyticsContent').innerHTML = content;
+                    if (tabName === 'performance' && data.chartData) {
+                        renderPromoChart(data.chartData);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error loading promotion tab:', error);
+                    document.getElementById('promotionAnalyticsContent').innerHTML = `
+                        <div class="alert bg-red-100 text-red-800 p-3 rounded-md">
+                            Failed to load ${tabName} data. Please try again.
+                        </div>
+                    `;
+                });
+        }
+
+        // Generate HTML for promotion summary tab
+        function generatePromoSummary(data) {
+            const statusClass = data.status === 'Active' ? 'promo-active' : 
+                              data.status === 'Expired' ? 'promo-expired' : 'promo-upcoming';
+            
+            return `
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                    <div class="bg-white p-4 rounded shadow">
+                        <h4 class="font-medium text-gray-700 mb-2">Basic Info</h4>
+                        <p><strong>Name:</strong> ${data.name}</p>
+                        <p><strong>Type:</strong> ${data.discount_type}</p>
+                        <p><strong>Status:</strong> <span class="promo-badge ${statusClass}">${data.status}</span></p>
+                        <p><strong>Priority:</strong> ${data.priority}</p>
+                    </div>
+                    
+                    <div class="bg-white p-4 rounded shadow">
+                        <h4 class="font-medium text-gray-700 mb-2">Date Range</h4>
+                        <p><strong>Start:</strong> ${new Date(data.start_date).toLocaleDateString()}</p>
+                        <p><strong>End:</strong> ${data.end_date ? new Date(data.end_date).toLocaleDateString() : 'No end date'}</p>
+                        <p><strong>Days Active:</strong> ${data.days_active}</p>
+                        <p><strong>Days Remaining:</strong> ${data.days_remaining || 'N/A'}</p>
+                    </div>
+                    
+                    <div class="bg-white p-4 rounded shadow">
+                        <h4 class="font-medium text-gray-700 mb-2">Performance</h4>
+                        <p><strong>Times Used:</strong> ${data.times_used}</p>
+                        <p><strong>Items Sold:</strong> ${data.items_sold}</p>
+                        <p><strong>Total Discount:</strong> $${data.total_discount.toFixed(2)}</p>
+                        <p><strong>Avg. Discount/Order:</strong> $${data.avg_discount.toFixed(2)}</p>
+                    </div>
+                </div>
+                
+                <div class="bg-white p-4 rounded shadow mb-4">
+                    <h4 class="font-medium text-gray-700 mb-2">Details</h4>
+                    <p><strong>Description:</strong> ${data.description || 'No description'}</p>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                        <div>
+                            <h5 class="font-medium text-gray-600">Main Offer</h5>
+                            ${data.product_id ? `
+                                <p><strong>Product:</strong> ${data.product_name} (${data.product_sku})</p>
+                            ` : data.category_id ? `
+                                <p><strong>Category:</strong> ${data.category_name}</p>
+                            ` : '<p>General promotion</p>'}
+                            <p><strong>Discount:</strong> ${data.discount_type === 'fixed' ? 
+                                `$${data.discount_amount.toFixed(2)}` : 
+                                `${data.discount_percentage}%`}</p>
+                            ${data.min_quantity > 1 ? `
+                                <p><strong>Min Quantity:</strong> ${data.min_quantity}</p>
+                            ` : ''}
+                        </div>
+                        
+                        ${data.free_product_id || data.free_category_id ? `
+                        <div>
+                            <h5 class="font-medium text-gray-600">Free Offer</h5>
+                            ${data.free_product_id ? `
+                                <p><strong>Free Product:</strong> ${data.free_product_name} (${data.free_product_sku})</p>
+                            ` : data.free_category_id ? `
+                                <p><strong>Free Category:</strong> ${data.free_category_name}</p>
+                            ` : ''}
+                            <p><strong>Free Quantity:</strong> ${data.free_quantity}</p>
+                            ${data.max_free_items ? `
+                                <p><strong>Max Free Items:</strong> ${data.max_free_items}</p>
+                            ` : ''}
+                        </div>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        // Generate HTML for promotion performance tab
+        function generatePromoPerformance(data) {
+            return `
+                <div class="bg-white p-4 rounded shadow mb-4">
+                    <h4 class="font-medium text-gray-700 mb-4">Performance Over Time</h4>
+                    <div class="chart-container" style="position: relative; height:300px;">
+                        <canvas id="promoPerformanceChart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-white p-4 rounded shadow">
+                        <h4 class="font-medium text-gray-700 mb-2">Usage by Day</h4>
+                        <div class="overflow-x-auto">
+                            <table class="w-full">
+                                <thead>
+                                    <tr class="bg-gray-100">
+                                        <th class="p-2 text-left">Date</th>
+                                        <th class="p-2 text-left">Uses</th>
+                                        <th class="p-2 text-left">Items</th>
+                                        <th class="p-2 text-left">Discount</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${data.daily_usage.map(day => `
+                                        <tr>
+                                            <td class="p-2 border-b">${new Date(day.date).toLocaleDateString()}</td>
+                                            <td class="p-2 border-b">${day.uses}</td>
+                                            <td class="p-2 border-b">${day.items}</td>
+                                            <td class="p-2 border-b">$${day.discount.toFixed(2)}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white p-4 rounded shadow">
+                        <h4 class="font-medium text-gray-700 mb-2">Usage by Outlet</h4>
+                        <div class="overflow-x-auto">
+                            <table class="w-full">
+                                <thead>
+                                    <tr class="bg-gray-100">
+                                        <th class="p-2 text-left">Outlet</th>
+                                        <th class="p-2 text-left">Uses</th>
+                                        <th class="p-2 text-left">Items</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${data.outlet_usage.map(outlet => `
+                                        <tr>
+                                            <td class="p-2 border-b">${outlet.outlet_name}</td>
+                                            <td class="p-2 border-b">${outlet.uses}</td>
+                                            <td class="p-2 border-b">${outlet.items}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Generate HTML for promotion orders tab
+        function generatePromoOrders(data) {
+            return `
+                <div class="bg-white p-4 rounded shadow">
+                    <h4 class="font-medium text-gray-700 mb-2">Orders Using This Promotion</h4>
+                    <div class="overflow-x-auto">
+                        <table class="w-full datatable">
+                            <thead>
+                                <tr class="bg-gray-100">
+                                    <th class="p-2 text-left">Order ID</th>
+                                    <th class="p-2 text-left">Date</th>
+                                    <th class="p-2 text-left">Outlet</th>
+                                    <th class="p-2 text-left">Items</th>
+                                    <th class="p-2 text-left">Discount</th>
+                                    <th class="p-2 text-left">Total</th>
+                                    <th class="p-2 text-left">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${data.orders.map(order => `
+                                    <tr>
+                                        <td class="p-2 border-b">${order.order_id}</td>
+                                        <td class="p-2 border-b">${new Date(order.order_date).toLocaleDateString()}</td>
+                                        <td class="p-2 border-b">${order.outlet_name}</td>
+                                        <td class="p-2 border-b">${order.items_count}</td>
+                                        <td class="p-2 border-b">$${order.discount_amount.toFixed(2)}</td>
+                                        <td class="p-2 border-b">$${order.order_total.toFixed(2)}</td>
+                                        <td class="p-2 border-b">
+                                            <button onclick="showOrderDetails(${order.order_id})" 
+                                                class="text-blue-500 hover:text-blue-700">
+                                                Details
+                                            </button>
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Generate HTML for promotion products tab
+        function generatePromoProducts(data) {
+            return `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-white p-4 rounded shadow">
+                        <h4 class="font-medium text-gray-700 mb-2">Promoted Products</h4>
+                        <div class="overflow-x-auto">
+                            <table class="w-full">
+                                <thead>
+                                    <tr class="bg-gray-100">
+                                        <th class="p-2 text-left">Product</th>
+                                        <th class="p-2 text-left">SKU</th>
+                                        <th class="p-2 text-left">Sales</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${data.promoted_products.map(product => `
+                                        <tr>
+                                            <td class="p-2 border-b">${product.product_name}</td>
+                                            <td class="p-2 border-b">${product.sku_code}</td>
+                                            <td class="p-2 border-b">${product.quantity_sold}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    ${data.free_products.length > 0 ? `
+                    <div class="bg-white p-4 rounded shadow">
+                        <h4 class="font-medium text-gray-700 mb-2">Free Products Given</h4>
+                        <div class="overflow-x-auto">
+                            <table class="w-full">
+                                <thead>
+                                    <tr class="bg-gray-100">
+                                        <th class="p-2 text-left">Product</th>
+                                        <th class="p-2 text-left">SKU</th>
+                                        <th class="p-2 text-left">Quantity</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${data.free_products.map(product => `
+                                        <tr>
+                                            <td class="p-2 border-b">${product.product_name}</td>
+                                            <td class="p-2 border-b">${product.sku_code}</td>
+                                            <td class="p-2 border-b">${product.quantity_given}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    ` : ''}
+                </div>
+                
+                <div class="bg-white p-4 rounded shadow mt-4">
+                    <h4 class="font-medium text-gray-700 mb-2">Sales Impact</h4>
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+                            <thead>
+                                <tr class="bg-gray-100">
+                                    <th class="p-2 text-left">Metric</th>
+                                    <th class="p-2 text-left">Before Promotion</th>
+                                    <th class="p-2 text-left">During Promotion</th>
+                                    <th class="p-2 text-left">Change</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${data.sales_impact.map(metric => `
+                                    <tr>
+                                        <td class="p-2 border-b">${metric.metric}</td>
+                                        <td class="p-2 border-b">${metric.before}</td>
+                                        <td class="p-2 border-b">${metric.during}</td>
+                                        <td class="p-2 border-b ${metric.change.includes('+') ? 'text-green-600' : 'text-red-600'}">
+                                            ${metric.change}
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Render performance chart
+        function renderPromoChart(chartData) {
+            const ctx = document.getElementById('promoPerformanceChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: chartData.labels,
+                    datasets: [
+                        {
+                            label: 'Daily Uses',
+                            data: chartData.uses,
+                            borderColor: 'rgb(59, 130, 246)',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            tension: 0.1,
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: 'Total Discount',
+                            data: chartData.discounts,
+                            borderColor: 'rgb(16, 185, 129)',
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            tension: 0.1
+                        }
+                    ],
+                    options: {
+                        scales: {
+                            y: {
+                                type: 'linear',
+                                display: true,
+                                position: 'left',
+                                title: {
+                                    display: true,
+                                    text: 'Number of Uses'
+                                }
+                            },
+                            y1: {
+                                type: 'linear',
+                                display: true,
+                                position: 'right',
+                                title: {
+                                    display: true,
+                                    text: 'Total Discount ($)'
+                                },
+                                grid: {
+                                    drawOnChartArea: false
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Show promotion analytics for a specific promotion
+        function showPromotionAnalytics(promotionId) {
+            const modal = document.getElementById('promotionAnalyticsModal');
+            modal.dataset.promotionId = promotionId;
+            document.getElementById('modalPromoTitle').textContent = `Promotion Analytics - #${promotionId}`;
+            loadPromoTab('summary', promotionId);
+            openPromoModal();
+        }
+
+        // Show order details
+        function showOrderDetails(orderId) {
+            fetch(`/api/orders/${orderId}/details`)
+                .then(response => response.json())
+                .then(data => {
+                    // Implement order details display logic
+                    console.log('Order details:', data);
+                })
+                .catch(error => {
+                    console.error('Error fetching order details:', error);
+                });
+        }
+    </script>
+    
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

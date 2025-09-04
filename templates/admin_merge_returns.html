@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <h1 class="my-4">Merge Duplicate Returns</h1>
+    <p>This action will merge duplicate returns in the database, keeping the earliest return ID for each order and aggregating quantities and reasons. Ensure you have backed up your database before proceeding.</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('returns.run_merge_duplicate_returns') }}">
+        <button type="submit" class="btn btn-danger">Merge Duplicate Returns</button>
+        <a href="{{ url_for('returns.rets') }}" class="btn btn-secondary">Cancel</a>
+    </form>
+</div>
+{% endblock %}

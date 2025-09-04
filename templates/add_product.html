@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% block title %}Add Product{% endblock %}
+{% block content %}
+<style>
+    .add-product-container {
+        max-width: 400px;
+        margin: 10px auto;
+        padding: 10px;
+        background-color: #f9f9f9;
+        border-radius: 6px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    }
+    .add-product-container h2 {
+        font-size: 1.25rem;
+        margin-bottom: 10px;
+        text-align: center;
+        color: #1a202c;
+    }
+    .alert {
+        padding: 8px;
+        margin-bottom: 10px;
+        border-radius: 4px;
+        font-size: 0.8rem;
+    }
+    .alert-success {
+        background-color: #d4edda;
+        color: #155724;
+    }
+    .alert-error {
+        background-color: #f8d7da;
+        color: #721c24;
+    }
+    .form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 5px;
+    }
+    .form-group {
+        display: flex;
+        flex-direction: column;
+    }
+    .form-group label {
+        font-size: 0.8rem;
+        margin-bottom: 3px;
+        color: #333;
+    }
+    .form-group input {
+        padding: 6px;
+        font-size: 0.8rem;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        width: 100%;
+        box-sizing: border-box;
+    }
+    .full-width {
+        grid-column: span 2;
+    }
+    button {
+        padding: 8px;
+        background-color: #007bff;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 0.85rem;
+        width: 100%;
+        margin-top: 8px;
+    }
+    button:hover {
+        background-color: #0056b3;
+    }
+    .back-link {
+        text-align: center;
+        margin-top: 10px;
+    }
+    .back-link a {
+        color: #007bff;
+        text-decoration: none;
+        font-size: 0.75rem;
+    }
+    .back-link a:hover {
+        text-decoration: underline;
+    }
+    .upload-section {
+        margin-bottom: 15px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid #ddd;
+    }
+    .upload-section h3 {
+        font-size: 1rem;
+        margin-bottom: 8px;
+        color: #1a202c;
+    }
+    .file-input-label {
+        display: inline-block;
+        padding: 6px 12px;
+        background-color: #6c757d;
+        color: white;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 0.8rem;
+    }
+    .file-input-label:hover {
+        background-color: #5a6268;
+    }
+    input[type="file"] {
+        display: none;
+    }
+    .template-link {
+        color: #007bff;
+        text-decoration: none;
+        font-size: 0.75rem;
+        margin-left: 8px;
+    }
+    .template-link:hover {
+        text-decoration: underline;
+    }
+    @media (max-width: 480px) {
+        .add-product-container {
+            margin: 5px;
+            padding: 8px;
+        }
+        .form-grid {
+            grid-template-columns: 1fr;
+            gap: 8px;
+        }
+        .full-width {
+            grid-column: span 1;
+        }
+    }
+</style>
+
+<div class="add-product-container">
+    <h2>Add Product</h2>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }}">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <!-- Excel Upload Section -->
+    <div class="upload-section">
+        <h3>Upload Products via Excel</h3>
+        <form method="POST" action="{{ url_for('add_product') }}" enctype="multipart/form-data">
+            <div class="form-group full-width">
+                <label for="excel_file" class="file-input-label">Choose Excel File</label>
+                <input type="file" id="excel_file" name="excel_file" accept=".xlsx,.xls">
+            </div>
+            <button type="submit" class="full-width">Upload Excel</button>
+        </form>
+        <p style="font-size: 0.75rem; color: #666; margin-top: 8px;">
+            Excel file must contain columns: brand, sku_code, name, size, units, pieces_per_case, price_no_tax, price_inc, rrp, weight_per_piece
+            <a href="{{ url_for('download_template') }}" class="template-link">Download Template</a>
+        </p>
+    </div>
+
+    <!-- Single Product Form -->
+    <h3>Add Single Product</h3>
+    <form method="POST" action="{{ url_for('add_product') }}" class="form-grid">
+        <div class="form-group">
+            <label for="brand">Brand:</label>
+            <input type="text" id="brand" name="brand" required>
+        </div>
+        <div class="form-group">
+            <label for="sku_code">SKU Code:</label>
+            <input type="text" id="sku_code" name="sku_code" required>
+        </div>
+        <div class="form-group">
+            <label for="name">Name:</label>
+            <input type="text" id="name" name="name" required>
+        </div>
+        <div class="form-group">
+            <label for="size">Size:</label>
+            <input type="text" id="size" name="size">
+        </div>
+        <div class="form-group">
+            <label for="units">Units:</label>
+            <input type="text" id="units" name="units" required>
+        </div>
+        <div class="form-group">
+            <label for="pieces_per_case">Pieces per Case:</label>
+            <input type="number" id="pieces_per_case" name="pieces_per_case" min="1" value="1" required>
+        </div>
+        <div class="form-group">
+            <label for="price_no_tax">Price Excl. Tax:</label>
+            <input type="number" step="0.01" id="price_no_tax" name="price_no_tax" required>
+        </div>
+        <div class="form-group">
+            <label for="price_inc">Price Incl. Tax:</label>
+            <input type="number" step="0.01" id="price_inc" name="price_inc" required>
+        </div>
+        <div class="form-group">
+            <label for="rrp">RRP:</label>
+            <input type="number" step="0.01" id="rrp" name="rrp" required>
+        </div>
+        <div class="form-group">
+            <label for="weight_per_piece">Weight per Piece (Ton):</label>
+            <input type="number" step="0.000001" id="weight_per_piece" name="weight_per_piece">
+        </div>
+        <button type="submit" class="full-width">Add Product</button>
+    </form>
+    <p class="back-link"><a href="{{ url_for('index') }}">Back to Home</a></p>
+</div>
+{% endblock %}

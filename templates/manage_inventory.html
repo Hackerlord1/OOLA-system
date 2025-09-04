@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Manage Inventory{% endblock %}
+{% block content %}
+<style>
+    .inventory-container {
+        max-width: 1200px;
+        margin: 10px auto;
+        padding: 10px;
+        background-color: #ffffff;
+        border-radius: 8px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    }
+    .inventory-container h2 {
+        font-size: 1.5rem;
+        margin-bottom: 15px;
+        text-align: center;
+        color: #1a202c;
+    }
+    .alert {
+        padding: 10px;
+        margin-bottom: 15px;
+        border-radius: 4px;
+        font-size: 0.9rem;
+    }
+    .alert-success {
+        background-color: #d4edda;
+        color: #155724;
+    }
+    .alert-error {
+        background-color: #f8d7da;
+        color: #721c24;
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.9rem;
+        color: #333;
+    }
+    th, td {
+        padding: 10px;
+        text-align: left;
+        border-bottom: 1px solid #ddd;
+    }
+    th {
+        background-color: #007bff;
+        color: white;
+        text-transform: uppercase;
+        font-size: 0.85rem;
+    }
+    tr:nth-child(even) {
+        background-color: #f2f2f2;
+    }
+    tr:hover {
+        background-color: #e9ecef;
+    }
+    .back-link {
+        text-align: center;
+        margin-top: 15px;
+    }
+    .back-link a {
+        color: #007bff;
+        text-decoration: none;
+        font-size: 0.9rem;
+    }
+    .back-link a:hover {
+        text-decoration: underline;
+    }
+    @media (max-width: 768px) {
+        .inventory-container {
+            margin: 5px;
+            padding: 8px;
+        }
+        table {
+            font-size: 0.8rem;
+        }
+        th, td {
+            padding: 8px;
+        }
+    }
+</style>
+
+<div class="inventory-container">
+    <h2>Manage Inventory</h2>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }}">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+    {% if inventory %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Brand</th>
+                    <th>Product</th>
+                    <th>Pieces per Case</th>
+                    <th>Cases (ctns)</th>
+                    <th>Dozens (dzns)</th>
+                    <th>Pieces (pcs)</th>
+                    <th>Stock Value</th>
+                    <th>Volume (Ton)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in inventory %}
+                    <tr>
+                        <td>{{ item.brand }}</td>
+                        <td>{{ item.name }}</td>
+                        <td>{{ item.pieces_per_case }}</td>
+                        <td>{{ item.ctns or 0 }}</td>
+                        <td>{{ item.dzns or 0 }}</td>
+                        <td>{{ item.pcs or 0 }}</td>
+                        <td>{{ item.stock_value | round(2) if item.stock_value else '0.00' }}</td>
+                        <td>{{ item.volume_ton | round(6) if item.volume_ton else '-' }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p style="text-align: center; color: #666;">No inventory found.</p>
+    {% endif %}
+    <p class="back-link"><a href="{{ url_for('index') }}">Back to Home</a></p>
+</div>
+{% endblock %}

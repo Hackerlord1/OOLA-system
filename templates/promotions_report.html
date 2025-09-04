@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- Debug: promotions_report.html loaded on July 21, 2025 -->
+<div class="container-fluid px-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3 mb-0 text-gray-800">
+            <i class="fas fa-tags mr-2"></i>Promotions Detail Report
+        </h1>
+        
+        <a href="{{ url_for('promotions_report', type='csv', from=date_from, to=date_to) }}" 
+           class="btn btn-sm btn-outline-secondary shadow-sm">
+            <i class="fas fa-file-csv fa-sm"></i> Export CSV
+        </a>
+    </div>
+    
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+    
+    {% if date_from or date_to %}
+    <div class="alert alert-info shadow-sm">
+        <i class="fas fa-calendar-alt mr-2"></i>
+        <strong>Date Range:</strong> 
+        {{ date_from|default('Start') }} to {{ date_to|default('Now') }}
+    </div>
+    {% endif %}
+    
+    <!-- Stats Cards -->
+    <div class="row mb-4">
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-primary shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                                Total Promotions</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ stats.total_promotions|default(0) }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-tag fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-success shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                                Active Promotions</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ stats.active_promotions|default(0) }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-bolt fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-info shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                                Total Uses</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ stats.total_uses|default(0) }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-shopping-cart fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-warning shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                                Total Discount</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ stats.total_discount_value|currency }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-dollar-sign fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    {% if not promotions %}
+        <div class="card shadow mb-4">
+            <div class="card-body text-center py-5">
+                <i class="fas fa-tag fa-3x text-gray-400 mb-3"></i>
+                <h4 class="text-gray-500">No promotions found</h4>
+                <p class="text-gray-500">No promotions match the selected criteria</p>
+            </div>
+        </div>
+    {% else %}
+    <div class="card shadow mb-4">
+        <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+            <h6 class="m-0 font-weight-bold text-primary">Promotion Details</h6>
+            <div class="dropdown no-arrow">
+                <a class="dropdown-toggle" href="#" role="button" id="dropdownMenuLink" 
+                   data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                    <i class="fas fa-ellipsis-v fa-sm fa-fw text-gray-400"></i>
+                </a>
+                <div class="dropdown-menu dropdown-menu-right shadow animated--fade-in" 
+                     aria-labelledby="dropdownMenuLink">
+                    <a class="dropdown-item" href="{{ url_for('promotions_report', type='csv', from=date_from, to=date_to) }}">
+                        <i class="fas fa-file-csv fa-sm mr-2"></i>Export to CSV
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover" id="promotionsTable" width="100%" cellspacing="0">
+                    <thead class="thead-light">
+                        <tr>
+                            <th>ID</th>
+                            <th>Promotion</th>
+                            <th>Type</th>
+                            <th>Discount</th>
+                            <th>Validity</th>
+                            <th>Applicable To</th>
+                            <th>Free Offer</th>
+                            <th>Usage</th>
+                            <th>Total Discount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in promotions %}
+                        <tr>
+                            <td class="font-weight-bold">#{{ p.promotion_id }}</td>
+                            <td>
+                                <div class="font-weight-bold text-primary">{{ p.name }}</div>
+                                <small class="text-muted">{{ p.description|truncate(50) }}</small>
+                            </td>
+                            <td>
+                                <span class="badge 
+                                    {% if p.discount_type == 'fixed' %}badge-primary
+                                    {% else %}badge-info{% endif %}">
+                                    {{ p.discount_type|title }}
+                                </span>
+                            </td>
+                            <td class="font-weight-bold">
+                                {% if p.discount_type == 'fixed' %}
+                                    {{ p.discount_amount|currency }}
+                                {% else %}
+                                    {{ p.discount_percentage|default(0) }}%
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="small">
+                                    {% if p.start_date %}
+                                        <div><i class="far fa-calendar-alt mr-1"></i> {{ p.start_date|format_date('%b %d, %Y') }}</div>
+                                    {% else %}
+                                        <span class="badge badge-warning">No start date</span>
+                                    {% endif %}
+                                    
+                                    {% if p.end_date %}
+                                        <div><i class="far fa-calendar-times mr-1"></i> {{ p.end_date|format_date('%b %d, %Y') }}</div>
+                                    {% else %}
+                                        <span class="badge badge-success">Ongoing</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td>
+                                {% if p.product_name %}
+                                    <div class="font-weight-bold">{{ p.product_name }}</div>
+                                    <div class="small text-muted">SKU: {{ p.product_sku }}</div>
+                                    <span class="badge badge-pill badge-info">Product</span>
+                                {% elif p.category_name %}
+                                    <div class="font-weight-bold">{{ p.category_name }}</div>
+                                    <span class="badge badge-pill badge-primary">Category</span>
+                                {% endif %}
+                                {% if p.min_quantity|default(0) > 1 %}
+                                    <div class="small mt-1"><i class="fas fa-sort-amount-up mr-1"></i>Min: {{ p.min_quantity }}</div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if p.free_product_name %}
+                                    <div class="font-weight-bold">
+                                        {% if p.free_quantity|default(0) > 0 %}
+                                            {{ p.free_quantity }}x 
+                                        {% endif %}
+                                        {{ p.free_product_name }}
+                                    </div>
+                                    <div class="small text-muted">SKU: {{ p.free_product_sku }}</div>
+                                {% elif p.free_category_name %}
+                                    <div class="font-weight-bold">
+                                        {% if p.free_quantity|default(0) > 0 %}
+                                            {{ p.free_quantity }}x 
+                                        {% endif %}
+                                        from {{ p.free_category_name }}
+                                    </div>
+                                {% else %}
+                                    <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="d-flex justify-content-between">
+                                    <span class="badge badge-pill badge-secondary">
+                                        <i class="fas fa-cart-arrow-down mr-1"></i>{{ p.times_used|default(0) }}
+                                    </span>
+                                    <span class="badge badge-pill badge-dark">
+                                        <i class="fas fa-boxes mr-1"></i>{{ p.items_sold|default(0) }}
+                                    </span>
+                                </div>
+                            </td>
+                            <td class="font-weight-bold text-success">
+                                {{ p.total_discount|default(0)|currency }}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

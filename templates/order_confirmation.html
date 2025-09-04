@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <h1>Order Confirmation</h1>
+    <div class="alert alert-success">
+        Order #{{ order.order_id }} placed successfully!
+    </div>
+    
+    <h3>Order Details</h3>
+    <table class="table table-bordered">
+        <tr>
+            <th>Order ID</th>
+            <td>{{ order.order_id }}</td>
+        </tr>
+        <tr>
+            <th>Outlet</th>
+            <td>{{ order.outlet_name }}</td>
+        </tr>
+        <tr>
+            <th>Order Date</th>
+            <td>{{ order.order_date }}</td>
+        </tr>
+        {% if order.free_items %}
+        <tr>
+            <th>Status</th>
+            <td>Pending Reconciliation (due to free items)</td>
+        </tr>
+        {% endif %}
+    </table>
+
+    <h3>Purchased Items</h3>
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Product</th>
+                <th>SKU</th>
+                <th>Quantity (Pieces)</th>
+                <th>Unit Price</th>
+                <th>Discount</th>
+                <th>Subtotal (excl. VAT)</th>
+                <th>VAT</th>
+                <th>Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in order.items %}
+            <tr>
+                <td>{{ item.product_name }}</td>
+                <td>{{ item.sku_code }}</td>
+                <td>{{ item.total_pieces | int }}</td>
+                <td>{{ item.unit_price | round(2) }}</td>
+                <td>{{ item.discount_amount | round(2) }}</td>
+                <td>{{ item.amount_excl_vat | round(2) }}</td>
+                <td>{{ item.vat_amount | round(2) }}</td>
+                <td>{{ item.total_amount | round(2) }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    {% if order.free_items %}
+    <h3>Free Items (Promotions - No Cost)</h3>
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Product</th>
+                <th>SKU</th>
+                <th>Quantity</th>
+                <th>Status</th>
+                <th>Promotion</th>
+                <th>Linked Product</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in order.free_items %}
+            <tr>
+                <td>{{ item.name }}</td>
+                <td>{{ item.sku_code }}</td>
+                <td>{{ item.quantity }}</td>
+                <td><span class="badge badge-success">Free</span></td>
+                <td>{{ item.promotion_name }}</td>
+                <td>{{ item.parent_product }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+    <h3>Order Summary</h3>
+    <table class="table table-bordered">
+        <tr>
+            <th>Subtotal (excl. VAT)</th>
+            <td>{{ order.subtotal | round(2) }}</td>
+        </tr>
+        <tr>
+            <th>VAT Amount</th>
+            <td>{{ order.vat_amount | round(2) }}</td>
+        </tr>
+        <tr>
+            <th>Grand Total</th>
+            <td>{{ order.grand_total | round(2) }}</td>
+        </tr>
+    </table>
+
+    <a href="{{ url_for('index') }}" class="btn btn-primary">Return to Home</a>
+    {% if order.free_items %}
+    <p class="text-info">Note: This order requires reconciliation to deduct stock for free items.</p>
+    {% endif %}
+</div>
+{% endblock %}

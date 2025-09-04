@@ -1,0 +1,406 @@
+{% extends "base.html" %}
+{% block title %}Orders Dashboard{% endblock %}
+
+{% block content %}
+<!-- Loading Overlay -->
+<div id="loadingOverlay" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center hidden">
+    <div class="text-center bg-white p-8 rounded-lg shadow-xl">
+        <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mx-auto mb-4"></div>
+        <p class="text-lg font-medium">Processing...</p>
+    </div>
+</div>
+
+<div class="container mx-auto p-4 relative">
+    <h1 class="text-2xl font-bold mb-4">Orders Dashboard</h1>
+    
+    <div class="bg-white rounded-lg shadow overflow-hidden">
+        <div class="p-4 border-b flex justify-between items-center">
+            <form method="GET" action="{{ url_for('orders_dashboard') }}" class="flex flex-wrap gap-4 items-center">
+                <div>
+                    <label class="block text-sm font-medium mb-1">Status</label>
+                    <select name="status" class="form-select">
+                        <option value="">All Statuses</option>
+                        {% for status in status_options %}
+                        <option value="{{ status }}" {% if status_filter == status %}selected{% endif %}>{{ status }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-1">From Date</label>
+                    <input type="date" name="date_from" value="{{ date_from }}" class="form-input">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-1">To Date</label>
+                    <input type="date" name="date_to" value="{{ date_to }}" class="form-input">
+                </div>
+                
+                <div class="flex items-center mt-6">
+                    <button type="submit" class="btn btn-primary">Filter</button>
+                    <a href="{{ url_for('orders_dashboard') }}" class="btn btn-secondary ml-2">Reset</a>
+                </div>
+            </form>
+
+            <!-- Reconcile All Button -->
+            <button onclick="reconcileAllPending()" 
+                    class="btn bg-green-600 hover:bg-green-700 text-white flex items-center reconcile-all-btn">
+                <i class="fas fa-check-double mr-2"></i> Reconcile All Pending
+            </button>
+        </div>
+
+        {% if orders %}
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Order #</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Customer</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Total</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-200">
+                    {% for order in orders %}
+                    <tr>
+                        <td class="px-6 py-4 whitespace-nowrap">{{ order.order_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">{{ order.order_id }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">{{ order.customer_name }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">KSh{{ "%.2f"|format(order.total_amount) }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <span class="px-2 py-1 text-xs rounded-full 
+                                {% if order.status == 'Closed' %}bg-green-100 text-green-800
+                                {% elif order.status == 'Open' %}bg-blue-100 text-blue-800
+                                {% elif order.status == 'Processing' %}bg-yellow-100 text-yellow-800
+                                {% elif order.status == 'Pending' %}bg-purple-100 text-purple-800
+                                {% else %}bg-red-100 text-red-800{% endif %}">
+                                {{ order.status }}
+                                {% if order.is_reconciled %}
+                                <i class="fas fa-check-circle ml-1 text-green-600"></i>
+                                {% endif %}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap space-x-2">
+                            <a href="{{ url_for('view_order', order_id=order.order_id) }}" 
+                               class="text-blue-600 hover:text-blue-900 mr-2"
+                               title="View Order">
+                               <i class="fas fa-eye"></i>
+                            </a>
+                            {% if order.status != 'Closed' %}
+                            <button onclick="reconcileOrder('{{ order.order_id }}')" 
+                                    class="text-green-600 hover:text-green-900 reconcile-btn"
+                                    title="Reconcile Inventory">
+                                <i class="fas fa-check-circle"></i>
+                            </button>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot class="bg-gray-50">
+                    <tr>
+                        <td colspan="6" class="px-6 py-3 text-right text-sm font-medium text-gray-900">
+                            Total: KSh{{ "%.2f"|format(orders|sum(attribute='total_amount')) }}
+                        </td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-8 text-center text-gray-500">
+            No orders found matching your criteria.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Reconciliation Modal -->
+<div class="modal fade" id="reconcileModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Order Reconciliation</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="reconcileLoading" class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2">Processing reconciliation...</p>
+                </div>
+                <div id="reconcileSuccess" class="alert alert-success mb-3" style="display:none"></div>
+                <div id="reconcileError" class="alert alert-danger mb-3" style="display:none"></div>
+                <div id="stockIssues" style="display:none">
+                    <h6 class="font-bold mb-2">Stock Issues:</h6>
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th class="text-end">Requested</th>
+                                <th class="text-end">Available</th>
+                            </tr>
+                        </thead>
+                        <tbody id="conflictItems"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <!-- Force Reconcile button hidden until implemented -->
+                <!-- <button type="button" id="forceReconcileBtn" class="btn btn-warning" style="display:none">Force Reconcile</button> -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Prevent multiple submissions
+let isReconciling = false;
+
+// Get CSRF token from meta tag
+function getCSRFToken() {
+    const token = document.querySelector('meta[name="csrf-token"]')?.content;
+    if (!token) {
+        console.error('CSRF token not found. Ensure <meta name="csrf-token"> is in base.html');
+        throw new Error('CSRF token missing');
+    }
+    return token;
+}
+
+function showLoading(show) {
+    document.getElementById('loadingOverlay').classList.toggle('hidden', !show);
+}
+
+function showStockConflicts(issues) {
+    const container = document.getElementById('stockIssues');
+    const tbody = document.getElementById('conflictItems');
+    
+    tbody.innerHTML = issues.map(item => `
+        <tr>
+            <td>${item.product_name}</td>
+            <td class="text-end">${item.requested}</td>
+            <td class="text-end ${item.available < item.requested ? 'text-danger' : 'text-warning'}">
+                ${item.available} ${item.available < item.requested ? '❌' : '⚠️'}
+            </td>
+        </tr>
+    `).join('');
+    
+    container.style.display = 'block';
+    // document.getElementById('forceReconcileBtn').style.display = 'block';
+}
+
+function reconcileOrder(orderId) {
+    if (isReconciling) return;
+    isReconciling = true;
+
+    const modalEl = document.getElementById('reconcileModal');
+    const modal = new bootstrap.Modal(modalEl);
+    const button = event.target;
+    button.disabled = true;
+    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+    
+    // Reset modal state
+    document.getElementById('reconcileLoading').style.display = 'block';
+    document.getElementById('reconcileSuccess').style.display = 'none';
+    document.getElementById('reconcileError').style.display = 'none';
+    document.getElementById('stockIssues').style.display = 'none';
+    // document.getElementById('forceReconcileBtn').style.display = 'none';
+    
+    modal.show();
+
+    fetch(`/reconcile_order/${orderId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-CSRFToken': getCSRFToken()
+        }
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.json().then(err => {
+                throw new Error(err.message || `HTTP error! status: ${response.status}`);
+            });
+        }
+        return response.json();
+    })
+    .then(data => {
+        document.getElementById('reconcileLoading').style.display = 'none';
+        isReconciling = false;
+        button.disabled = false;
+        button.innerHTML = '<i class="fas fa-check-circle"></i>';
+        
+        if (data.status === 'success') {
+            document.getElementById('reconcileSuccess').style.display = 'block';
+            document.getElementById('reconcileSuccess').innerHTML = `
+                <i class="fas fa-check-circle me-2"></i>${data.message}
+            `;
+            setTimeout(() => {
+                modal.hide();
+                window.location.href = data.redirect || '/orders_dashboard';
+            }, 1500);
+        } else if (data.status === 'conflict') {
+            document.getElementById('reconcileError').style.display = 'block';
+            document.getElementById('reconcileError').innerHTML = `
+                <i class="fas fa-exclamation-triangle me-2"></i>${data.message}
+            `;
+            showStockConflicts(data.issues);
+        } else {
+            document.getElementById('reconcileError').style.display = 'block';
+            document.getElementById('reconcileError').innerHTML = `
+                <i class="fas fa-exclamation-triangle me-2"></i>${data.message}
+            `;
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        document.getElementById('reconcileLoading').style.display = 'none';
+        document.getElementById('reconcileError').style.display = 'block';
+        document.getElementById('reconcileError').innerHTML = `
+            <i class="fas fa-exclamation-circle me-2"></i>
+            ${error.message || 'Failed to reconcile order'}
+        `;
+        isReconciling = false;
+        button.disabled = false;
+        button.innerHTML = '<i class="fas fa-check-circle"></i>';
+    });
+
+    // Reset isReconciling on modal close
+    modalEl.addEventListener('hidden.bs.modal', function handler() {
+        isReconciling = false;
+        button.disabled = false;
+        button.innerHTML = '<i class="fas fa-check-circle"></i>';
+        modalEl.removeEventListener('hidden.bs.modal', handler); // Remove listener to prevent memory leaks
+    }, { once: true });
+}
+
+function reconcileAllPending() {
+    if (isReconciling) return;
+    isReconciling = true;
+
+    const button = event.target;
+    if (!confirm('Are you sure you want to reconcile all pending orders?')) {
+        isReconciling = false;
+        return;
+    }
+    
+    button.disabled = true;
+    button.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Reconciling...';
+    showLoading(true);
+    
+    fetch('/reconcile_all_pending', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-CSRFToken': getCSRFToken()
+        }
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.json().then(err => {
+                throw new Error(err.message || `HTTP error! status: ${response.status}`);
+            });
+        }
+        return response.json();
+    })
+    .then(data => {
+        showLoading(false);
+        isReconciling = false;
+        button.disabled = false;
+        button.innerHTML = '<i class="fas fa-check-double mr-2"></i>Reconcile All Pending';
+        
+        if (data.status === 'success') {
+            alert(data.message);
+            window.location.href = data.redirect || '/orders_dashboard';
+        } else {
+            alert(data.message || 'Some orders could not be reconciled');
+        }
+    })
+    .catch(error => {
+        showLoading(false);
+        isReconciling = false;
+        button.disabled = false;
+        button.innerHTML = '<i class="fas fa-check-double mr-2"></i>Reconcile All Pending';
+        alert(error.message || 'Failed to reconcile orders');
+    });
+}
+</script>
+
+<style>
+.reconcile-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    font: inherit;
+    color: #16a34a;
+}
+.reconcile-btn:hover {
+    color: #15803d;
+}
+.reconcile-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+.reconcile-all-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+.alert-success {
+    background-color: #d1fae5;
+    color: #065f46;
+    padding: 0.75rem;
+    border-radius: 0.375rem;
+}
+.alert-error, .alert-danger {
+    background-color: #fee2e2;
+    color: #991b1b;
+    padding: 0.75rem;
+    border-radius: 0.375rem;
+}
+.alert-info {
+    background-color: #e0f2fe;
+    color: #1e40af;
+    padding: 0.75rem;
+    border-radius: 0.375rem;
+}
+.alert-warning {
+    background-color: #fef3c7;
+    color: #92400e;
+    padding: 0.75rem;
+    border-radius: 0.375rem;
+}
+.form-select, .form-input {
+    border: 1px solid #d1d5db;
+    border-radius: 0.375rem;
+    padding: 0.5rem;
+}
+.btn {
+    padding: 0.5rem 1rem;
+    border-radius: 0.375rem;
+}
+.btn-primary {
+    background-color: #2563eb;
+    color: white;
+}
+.btn-primary:hover {
+    background-color: #1d4ed8;
+}
+.btn-secondary {
+    background-color: #6b7280;
+    color: white;
+}
+.btn-secondary:hover {
+    background-color: #4b5563;
+}
+tfoot tr td {
+    font-weight: 600;
+    background-color: #f9fafb;
+    border-top: 2px solid #e5e7eb;
+}
+</style>
+{% endblock %}

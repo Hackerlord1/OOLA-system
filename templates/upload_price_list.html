@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Upload Price List{% endblock %}
+{% block content %}
+<style>
+    .upload-price-container {
+        max-width: 400px;
+        margin: 10px auto;
+        padding: 10px;
+        background-color: #f9f9f9;
+        border-radius: 6px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    }
+    .upload-price-container h2 {
+        font-size: 1.25rem;
+        margin-bottom: 10px;
+        text-align: center;
+        color: #1a202c;
+    }
+    .alert {
+        padding: 8px;
+        margin-bottom: 10px;
+        border-radius: 4px;
+        font-size: 0.8rem;
+    }
+    .alert-success {
+        background-color: #d4edda;
+        color: #155724;
+    }
+    .alert-error {
+        background-color: #f8d7da;
+        color: #721c24;
+    }
+    .form-group {
+        display: flex;
+        flex-direction: column;
+    }
+    .form-group label {
+        font-size: 0.8rem;
+        margin-bottom: 3px;
+        color: #333;
+    }
+    button {
+        padding: 8px;
+        background-color: #007bff;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 0.85rem;
+        width: 100%;
+        margin-top: 8px;
+    }
+    button:hover {
+        background-color: #0056b3;
+    }
+    .back-link {
+        text-align: center;
+        margin-top: 10px;
+    }
+    .back-link a {
+        color: #007bff;
+        text-decoration: none;
+        font-size: 0.75rem;
+    }
+    .back-link a:hover {
+        text-decoration: underline;
+    }
+    .file-input-label {
+        display: inline-block;
+        padding: 6px 12px;
+        background-color: #6c757d;
+        color: white;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 0.8rem;
+    }
+    .file-input-label:hover {
+        background-color: #5a6268;
+    }
+    input[type="file"] {
+        display: none;
+    }
+    .template-link {
+        color: #007bff;
+        text-decoration: none;
+        font-size: 0.75rem;
+        margin-left: 8px;
+    }
+    .template-link:hover {
+        text-decoration: underline;
+    }
+    @media (max-width: 480px) {
+        .upload-price-container {
+            margin: 5px;
+            padding: 8px;
+        }
+    }
+</style>
+
+<div class="upload-price-container">
+    <h2>Upload Price List</h2>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }}">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+    <form method="POST" action="{{ url_for('upload_price_list') }}" enctype="multipart/form-data">
+        <div class="form-group">
+            <label for="excel_file" class="file-input-label">Choose Excel File</label>
+            <input type="file" id="excel_file" name="excel_file" accept=".xlsx,.xls" required>
+        </div>
+        <button type="submit" class="full-width">Upload Price List</button>
+    </form>
+    <p style="font-size: 0.75rem; color: #666; margin-top: 8px;">
+        Excel file must contain columns: product_id, unit_price, effective_date
+        <a href="{{ url_for('download_price_list_template') }}" class="template-link">Download Template</a>
+    </p>
+    <p class="back-link"><a href="{{ url_for('index') }}">Back to Home</a></p>
+</div>
+{% endblock %}

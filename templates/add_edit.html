@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+
+{% block title %}{{ action }} Promotion - OOLA DB{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8 max-w-4xl">
+    <div class="bg-white rounded-lg shadow-md p-6">
+        <h2 class="text-2xl font-semibold mb-6">{{ action }} Promotion</h2>
+        
+        <form method="POST" class="space-y-4" id="promotion-form" x-data="promotionForm" x-init="init()">
+            {{ form.hidden_tag() }}
+            
+            <!-- Basic Information Section -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    {{ form.name.label(class="block text-sm font-medium text-gray-700 mb-1") }}
+                    {{ form.name(class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500") }}
+                    {% for error in form.name.errors %}
+                        <p class="mt-1 text-sm text-red-600">{{ error }}</p>
+                    {% endfor %}
+                </div>
+                
+                <div>
+                    {{ form.discount_type.label(class="block text-sm font-medium text-gray-700 mb-1") }}
+                    <div class="relative">
+                        {{ form.discount_type(class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm appearance-none focus:outline-none focus:ring-2 focus:ring-blue-500", 
+                            **{"x-model": "discountType", "@change": "updateFormFields()"}) }}
+                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-700">
+                            <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+                                <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/>
+                            </svg>
+                        </div>
+                    </div>
+                    {% for error in form.discount_type.errors %}
+                        <p class="mt-1 text-sm text-red-600">{{ error }}</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Discount Value Section -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4" x-show="showDiscountValue">
+                <div>
+                    {{ form.discount_value.label(class="block text-sm font-medium text-gray-700 mb-1") }}
+                    <div class="relative rounded-md shadow-sm">
+                        {{ form.discount_value(class="block w-full pr-12 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500") }}
+                        <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
+                            <span class="text-gray-500 sm:text-sm" x-text="discountSymbol"></span>
+                        </div>
+                    </div>
+                    {% for error in form.discount_value.errors %}
+                        <p class="mt-1 text-sm text-red-600">{{ error }}</p>
+                    {% endfor %}
+                </div>
+                
+                <div>
+                    {{ form.priority.label(class="block text-sm font-medium text-gray-700 mb-1") }}
+                    {{ form.priority(class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500", value=form.priority.data or 1) }}
+                    <p class="mt-1 text-xs text-gray-500">Higher numbers have higher priority</p>
+                    {% for error in form.priority.errors %}
+                        <p class="mt-1 text-sm text-red-600">{{ error }}</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Target Selection Section -->
+            <div class="space-y-4">
+                <div x-show="showProductField">
+                    {{ form.product_id.label(class="block text-sm font-medium text-gray-700 mb-1") }}
+                    {{ form.product_id(class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500",
+                        **{"@change": "updateProductDetails()"}) }}
+                    {% for error in form.product_id.errors %}
+                        <p class="mt-1 text-sm text-red-600">{{ error }}</p>
+                    {% endfor %}
+                </div>
+
+                <div x-show="showCategoryField">
+                    {{ form.category_id.label(class="block text-sm font-medium text-gray-700 mb-1") }}
+                    {{ form.category_id(class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500") }}
+                    {% for error in form.category_id.errors %}
+                        <p class="mt-1 text-sm text-red-600">{{ error }}</p>
+                    {% endfor %}
+                </div>
+
+                <!-- Outlet Types Field -->
+                <div>
+                    {{ form.outlet_types.label(class="block text-sm font-medium text-gray-700 mb-1") }}
+                    {{ form.outlet_types(class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 select2-multiple") }}
+                    <p class="mt-1 text-xs text-gray-500">Select outlet types this promotion applies to (leave empty for all outlets)</p>
+                    {% for error in form.outlet_types.errors %}
+                        <p class="mt-1 text-sm text-red-600">{{ error }}</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- BTGTF Section -->
+            <div x-show="showBtgtfFields" class="bg-gray-50 p-4 rounded-lg">
+                <h3 class="text-lg font-medium text-gray-900 mb-3">Buy X Get Y Free Details</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <!-- Minimum Purchase -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Minimum Purchase</label>
+                        <div class="flex">
+                            <input 
+                                type="number" 
+                                x-model="minQuantityValue" 
+                                min="1"
+                                class="flex-1 px-3 py-2 border border-gray-300 rounded-l-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                @change="calculateMinPieces()"
+                            >
+                            <select 
+                                x-model="minQuantityUnit" 
+                                class="px-3 py-2 border-t border-b border-r border-gray-300 rounded-r-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                @change="calculateMinPieces()"
+                            >
+                                <option value="pcs">Pieces</option>
+                                <option value="dzns">Dozens</option>
+                                <option value="ctns">Cartons</option>
+                            </select>
+                        </div>
+                        <p class="mt-1 text-xs text-gray-500" x-text="minQuantityHint"></p>
+                        <input type="hidden" name="min_quantity" x-model="calculatedMinQuantity">
+                    </div>
+
+                    <!-- Free Quantity -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Free Quantity</label>
+                        <div class="flex">
+                            <input 
+                                type="number" 
+                                x-model="freeQuantityValue" 
+                                min="1"
+                                class="flex-1 px-3 py-2 border border-gray-300 rounded-l-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                @change="calculateFreePieces()"
+                            >
+                            <select 
+                                x-model="freeQuantityUnit" 
+                                class="px-3 py-2 border-t border-b border-r border-gray-300 rounded-r-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                @change="calculateFreePieces()"
+                            >
+                                <option value="pcs">Pieces</option>
+                                <option value="dzns">Dozens</option>
+                            </select>
+                        </div>
+                        <p class="mt-1 text-xs text-gray-500" x-text="freeQuantityHint"></p>
+                        <input type="hidden" name="free_quantity" x-model="calculatedFreeQuantity">
+                    </div>
+
+                    <!-- Free Product Selection -->
+                    <div>
+                        {{ form.free_product_id.label(class="block text-sm font-medium text-gray-700 mb-1") }}
+                        {{ form.free_product_id(class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500") }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Date Range Section -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    {{ form.start_date.label(class="block text-sm font-medium text-gray-700 mb-1") }}
+                    {{ form.start_date(class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500") }}
+                    {% for error in form.start_date.errors %}
+                        <p class="mt-1 text-sm text-red-600">{{ error }}</p>
+                    {% endfor %}
+                </div>
+                
+                <div>
+                    {{ form.end_date.label(class="block text-sm font-medium text-gray-700 mb-1") }}
+                    {{ form.end_date(class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500") }}
+                    <p class="mt-1 text-xs text-gray-500">Leave blank for no expiration</p>
+                    {% for error in form.end_date.errors %}
+                        <p class="mt-1 text-sm text-red-600">{{ error }}</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Description -->
+            <div>
+                {{ form.description.label(class="block text-sm font-medium text-gray-700 mb-1") }}
+                {{ form.description(class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500", rows=3) }}
+                <p class="mt-1 text-xs text-gray-500">Internal description (visible to staff only)</p>
+            </div>
+
+            <!-- Form Actions -->
+            <div class="flex justify-end space-x-4 pt-6">
+                <a href="{{ url_for('view_promotions') }}" class="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors">
+                    Cancel
+                </a>
+                <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors">
+                    {{ action }} Promotion
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Include jQuery, Select2, and Alpine.js -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+<script>
+document.addEventListener('alpine:init', () => {
+    Alpine.data('promotionForm', () => ({
+        discountType: '{{ form.discount_type.data or "percentage" }}',
+        discountSymbol: '{{ "%" if (form.discount_type.data == "percentage" or not form.discount_type.data) else "KSh" }}',
+        showDiscountValue: {{ 'false' if form.discount_type.data == 'btgtf' else 'true' }} == 'true',
+        showProductField: {{ 'false' if form.discount_type.data == 'category' else 'true' }},
+        showCategoryField: {{ 'true' if form.discount_type.data == 'category' else 'false' }},
+        showBtgtfFields: {{ 'true' if form.discount_type.data == 'btgtf' else 'false' }},
+        
+        // Quantity calculation
+        minQuantityValue: {{ form.min_quantity.data or 1 }},
+        minQuantityUnit: 'pcs',
+        calculatedMinQuantity: {{ form.min_quantity.data or 1 }},
+        minQuantityHint: '',
+        
+        freeQuantityValue: {{ form.free_quantity.data or 1 }},
+        freeQuantityUnit: 'pcs',
+        calculatedFreeQuantity: {{ form.free_quantity.data or 1 }},
+        freeQuantityHint: '',
+        
+        selectedProduct: null,
+        
+        updateFormFields() {
+            this.showDiscountValue = !['btgtf'].includes(this.discountType);
+            this.showProductField = !['category'].includes(this.discountType);
+            this.showCategoryField = this.discountType === 'category';
+            this.showBtgtfFields = this.discountType === 'btgtf';
+            
+            if (this.discountType === 'percentage') {
+                this.discountSymbol = '%';
+            } else if (this.discountType === 'fixed') {
+                this.discountSymbol = 'KSh';
+            } else {
+                this.discountSymbol = '';
+            }
+        },
+        
+        updateProductDetails() {
+            const productSelect = document.getElementById('product_id');
+            const selectedOption = productSelect.options[productSelect.selectedIndex];
+            
+            this.selectedProduct = {
+                pieces_per_case: selectedOption ? parseInt(selectedOption.dataset.piecesPerCase || '1') : 1
+            };
+            
+            this.calculateMinPieces();
+        },
+        
+        calculateMinPieces() {
+            let pieces = parseInt(this.minQuantityValue) || 1;
+            
+            if (this.minQuantityUnit === 'ctns') {
+                pieces *= this.selectedProduct?.pieces_per_case || 1;
+                this.minQuantityHint = `${this.minQuantityValue} carton(s) × ${this.selectedProduct?.pieces_per_case || 1} pieces = ${pieces} pieces`;
+            } 
+            else if (this.minQuantityUnit === 'dzns') {
+                pieces *= 12;
+                this.minQuantityHint = `${this.minQuantityValue} dozen(s) × 12 pieces = ${pieces} pieces`;
+            }
+            else {
+                this.minQuantityHint = `${pieces} pieces`;
+            }
+            
+            this.calculatedMinQuantity = Math.max(1, pieces);
+        },
+        
+        calculateFreePieces() {
+            let pieces = parseInt(this.freeQuantityValue) || 1;
+            
+            if (this.freeQuantityUnit === 'dzns') {
+                pieces *= 12;
+                this.freeQuantityHint = `${this.freeQuantityValue} dozen(s) × 12 pieces = ${pieces} pieces`;
+            }
+            else {
+                this.freeQuantityHint = `${pieces} pieces`;
+            }
+            
+            this.calculatedFreeQuantity = Math.max(1, pieces);
+        },
+        
+        init() {
+            // Initialize Select2 for outlet types
+            jQuery('.select2-multiple').select2({
+                placeholder: "Select outlet types",
+                width: '100%',
+                allowClear: true
+            });
+
+            // Initialize with existing values if editing
+            if (document.getElementById('product_id').value) {
+                this.updateProductDetails();
+            }
+            
+            // Set initial state
+            this.updateFormFields();
+            this.calculateMinPieces();
+            this.calculateFreePieces();
+        }
+    }));
+});
+</script>
+{% endblock %}

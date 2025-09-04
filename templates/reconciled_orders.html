@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Reconciled Orders</title>
+</head>
+<body>
+    <h1>Reconciled Orders</h1>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }}">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+    <table border="1">
+        <tr>
+            <th>Order ID</th>
+            <th>Order Date</th>
+            <th>Status</th>
+            <th>Total Amount</th>
+            <th>Outlet</th>
+            <th>Outlet Type</th>
+            <th>Items</th>
+            <th>Actions</th>
+        </tr>
+        {% for order in orders %}
+        <tr>
+            <td>{{ order.order_id }}</td>
+            <td>{{ order.order_date }}</td>
+            <td>{{ order.status }}</td>
+            <td>{{ order.total_amount }}</td>
+            <td>{{ order.outlet_name }}</td>
+            <td>{{ order.outlet_type_name }}</td>
+            <td>
+                <ul>
+                    {% for item in order.items %}
+                        <li>{{ item.product_name }}: {{ item.quantity }}</li>
+                    {% endfor %}
+                </ul>
+            </td>
+            <td>
+                <a href="{{ order.download_url }}">Download</a> |
+                <a href="{{ order.return_url }}">Return</a>
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+    <div>
+        {% if page > 1 %}
+            <a href="{{ url_for('reconciled_orders', page=page-1) }}">Previous</a>
+        {% endif %}
+        Page {{ page }} of {{ (total_orders / per_page)|round(0, 'ceil')|int }}
+        {% if page < (total_orders / per_page)|round(0, 'ceil') %}
+            <a href="{{ url_for('reconciled_orders', page=page+1) }}">Next</a>
+        {% endif %}
+    </div>
+</body>
+</html>
